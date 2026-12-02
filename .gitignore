@@ -1,0 +1,20 @@
+# data stays local (DVC-tracked once set up)
+data/*
+!data/README.md
+*.pdf
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# experiments and secrets
+mlruns/
+.env
+.env.*
+.DS_Store
+.ipynb_checkpoints/
