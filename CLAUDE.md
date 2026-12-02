@@ -2,6 +2,14 @@
 
 These apply to every contributor, human or AI coding agent. `AGENTS.md` points here.
 
+**Project context, decisions so far and the next tasks:** @docs/HANDOFF.md
+
+## Team constraints
+
+- Real data only; never generate synthetic data for training or evaluation.
+- Ombudsman awards are the only labelled-case source. No paid APIs.
+- Award text never goes to a hosted model; use a local model (Ollama) for any LLM step over award text.
+
 ## Leakage rules (non-negotiable)
 
 1. Models only ever see `pre_decision_text` and structured fields known before the decision. Never `post_decision_text`, `outcome_guess`, `awarded_amount_guess`, or anything derived from them.
