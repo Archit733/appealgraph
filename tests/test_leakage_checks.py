@@ -14,7 +14,7 @@ LONG = " ".join(f"word{i}" for i in range(200))
 
 
 def frame(rows):
-    base = {"case_ref": "", "split_method": "sentences", "outcome_guess": "ALLOWED", "award_date": "", "fy_start_from_ref": "",
+    base = {"case_ref": "", "office": "X", "split_method": "sentences", "outcome_guess": "ALLOWED", "award_date": "", "fy_start_from_ref": "",
             "post_decision_text": "", "pre_decision_text": ""}
     out = pd.DataFrame([{**base, "award_id": f"A{i}", "text_sha1": f"h{i}", **r} for i, r in enumerate(rows)])
     out["group"] = out["period_year"].map(lc.group_of_year)
@@ -97,7 +97,7 @@ def probe_frame(leaky):
 def test_length_probe_catches_a_length_leak():
     pytest.importorskip("sklearn")
     r = lc.length_probe(probe_frame(leaky=True))
-    assert r["auroc"] > 0.95 and not r["at_chance"]
+    assert r["gain"] > 0.3 and r["low"] > 0 and r["at_chance"] is False
 
 
 def test_length_probe_passes_when_length_says_nothing():

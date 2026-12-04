@@ -75,23 +75,45 @@ def length_features(text):
 
 
 def length_probe(df, n_boot=1000):
+    """Does text length predict the outcome beyond what the office already tells us?
+
+    Model A uses office only; model B uses office plus length. Both are trained on train and scored on validation.
+    at_chance is False only when B beats A with the whole 95% bootstrap range of the AUROC gain above zero.
+    Office matters because win rates differ widely by office, and length differs by office too (the v1 false alarm).
+    """
     from sklearn.linear_model import LogisticRegression
     from sklearn.metrics import roc_auc_score
     from sklearn.pipeline import make_pipeline
     from sklearn.preprocessing import StandardScaler
 
     train, val = probe_rows(df)
-    assert_no_forbidden(["pre_decision_text"])
-    x = [np.array([length_features(t) for t in d["pre_decision_text"]]) for d in (train, val)]
-    y = [d["outcome_guess"].isin(WON).to_numpy().astype(int) for d in (train, val)]
-    score = make_pipeline(StandardScaler(), LogisticRegression()).fit(x[0], y[0]).predict_proba(x[1])[:, 1]
-    rng, boots = np.random.default_rng(SEED), []
+    assert_no_forbidden(["office", "pre_decision_text"])
+    offices = sorted(train["office"].unique())
+
+    def features(d, with_length):
+        x = np.array([[o == name for name in offices] for o in d["office"]], dtype=float)
+        if with_length:
+            x = np.hstack([x, np.array([length_features(t) for t in d["pre_decision_text"]])])
+        return x
+
+    y_train, y_val = (d["outcome_guess"].isin(WON).to_numpy().astype(int) for d in (train, val))
+    if len(set(y_train)) < 2 or len(set(y_val)) < 2:
+        raise ValueError("train and validation both need wins and losses")
+    scores = []
+    for with_length in (False, True):
+        model = make_pipeline(StandardScaler(), LogisticRegression()).fit(features(train, with_length), y_train)
+        scores.append(model.predict_proba(features(val, with_length))[:, 1])
+    office_only, office_length = scores
+
+    rng, gains = np.random.default_rng(SEED), []
     for _ in range(n_boot):
-        i = rng.integers(0, len(y[1]), len(y[1]))
-        if 0 < y[1][i].sum() < len(i):
-            boots.append(roc_auc_score(y[1][i], score[i]))
-    lo, hi = np.percentile(boots, [2.5, 97.5])
-    return {"auroc": float(roc_auc_score(y[1], score)), "low": float(lo), "high": float(hi), "at_chance": bool(lo <= 0.5 <= hi),
+        i = rng.integers(0, len(y_val), len(y_val))
+        if 0 < y_val[i].sum() < len(i):
+            gains.append(roc_auc_score(y_val[i], office_length[i]) - roc_auc_score(y_val[i], office_only[i]))
+    lo, hi = np.percentile(gains, [2.5, 97.5])
+    auc_a, auc_b = roc_auc_score(y_val, office_only), roc_auc_score(y_val, office_length)
+    return {"auroc_office": round(float(auc_a), 4), "auroc_office_length": round(float(auc_b), 4), "gain": round(float(auc_b - auc_a), 4),
+            "low": round(float(lo), 4), "high": round(float(hi), 4), "at_chance": bool(lo <= 0),
             "n_train": len(train), "n_val": len(val)}
 
 
@@ -182,8 +204,9 @@ def main():
         print(f"   for a person to review: {REVIEW}")
 
     r = length_probe(df)
-    print(f"\n2. Length probe (provisional labels): AUROC {r['auroc']:.3f} [{r['low']:.3f}, {r['high']:.3f}], train {r['n_train']}, validation {r['n_val']}"
-          f" -> {'at chance' if r['at_chance'] else 'NOT at chance'}")
+    print(f"\n2. Length probe (provisional labels): AUROC office only {r['auroc_office']:.3f}, office + length {r['auroc_office_length']:.3f};"
+          f" gain {r['gain']:+.3f} [{r['low']:+.3f}, {r['high']:+.3f}], train {r['n_train']}, validation {r['n_val']}"
+          f" -> {'length adds nothing (at chance)' if r['at_chance'] else 'LENGTH LEAKS beyond office'}")
 
     print("\n3. Copies across groups")
     for col in ("pre_decision_text", "full"):
