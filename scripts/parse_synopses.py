@@ -1,5 +1,5 @@
 """
-Parser v3.1 for Insurance Ombudsman award books (cioins.co.in/GIC/...).
+Parser v3.2 for Insurance Ombudsman award books (cioins.co.in/GIC/...).
 
 Usage:
     python3 parse_synopses.py              # data/raw/*.pdf (text cached in data/text_cache/) -> data/awards_v3.csv
@@ -99,6 +99,13 @@ HEALTH_RE = re.compile(r"mediclaim|medi\s+claim|hospital|surgery|treatment|healt
 SECTION_CUT = re.compile(r"(?:^|\n)\s*(?:DECISION|Decision|Held|HELD|Observations?\s+and\s+conclusions?|Result\s+of\s+hearing)\b\s*:?", re.M)
 SENT_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z(])")
 DECISION_CUE = re.compile(r"\b(?:Forum|Ombudsman|this\s+office|undersigned|In\s+the\s+result|In\s+view\s+of|Hence|Therefore|Accordingly|held\s+that|observed\s+that|it\s+(?:is|was)\s+(?:seen|noted|observed|clear|felt|evident)|I\s+(?:find|hold|am|direct|have\s+considered)|we\s+(?:were|do|agreed|condoned|proposed)|directed|dismiss|allowed|upheld|In\s+(?:the\s+)?light\s+of|In\s+the\s+facts\s+and\s+circumstances|Analysis\s+of\s+the\s+case)\b", re.I)
+
+# Phrases only the ombudsman's own reasoning uses. Weak words (Hence, Therefore, In view of) are left out: the facts use them too.
+OMBUDSMAN = r"(?:the\s+)?(?:Forum|Ombudsman|this\s+office|undersigned)"
+STRONG_CUE = re.compile(
+    rf"\b{OMBUDSMAN}\s+(?:has\s+|had\s+)?(?:heard|observed|held|found|finds|noted|notes|perused|considered|examined|went\s+through|gone\s+through|opined|felt|feels|concluded|is\s+of\s+the\s+(?:view|opinion))\b"
+    r"|\bI\s+(?:find|hold|direct|have\s+(?:considered|gone|perused|heard)|am\s+of\s+the)\b|\bIn\s+the\s+result\b"
+    r"|\b(?:during|at)\s+the\s+(?:personal\s+)?hearing\b|\bcomplaint\s+(?:is|was|stands)\s+(?:hereby\s+)?(?:allowed|dismissed)\b", re.I)
 
 
 # ----------------------------------------------------------------- helpers
@@ -200,6 +207,10 @@ def _split(block):
             cut = i
         elif cut < len(sents):
             break
+    # v3.2: an ordinary sentence inside the decision used to stop the walk-back above, leaving the ruling in the facts.
+    # Also cut at the first sentence (after the first two) that only the ombudsman's own reasoning would contain.
+    strong = next((i for i in range(2, len(sents)) if STRONG_CUE.search(sents[i])), len(sents))
+    cut = min(cut, strong)
     if cut == len(sents):
         return norm(block), "", "none"
     return " ".join(sents[:cut]), " ".join(sents[cut:]), "sentences"
