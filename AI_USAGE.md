@@ -4,6 +4,9 @@ What AI tools wrote or changed, how it was checked, and what went wrong. Newest 
 
 | Date | Component | Tool | Human review / checks | Bugs found |
 |---|---|---|---|---|
+| 2026-12-03 | `scripts/label_with_local_llm.py`, `tests/test_label_with_local_llm.py` | Claude | Claude wrote the tests before the code, at Archit's request, so they are not human-written as `CLAUDE.md` asks; runs only a local Ollama model; 100 audit awards labelled; compared with Archit's 30 hand labels (2004–2012): outcome agreed 16/22, reason 13/23; Archit's review pending | AI labels are not reliable enough to use unchecked |
+| 2026-12-03 | `scripts/leakage_checks.py`, `tests/test_leakage_checks.py` | Claude | Claude wrote the tests before the code, at Archit's request, so they are not human-written as `CLAUDE.md` asks; Archit's review pending | Length check is confounded by office (validation win rates differ widely by office); passing tests did not catch it; fix pending |
+| 2026-12-03 | `scripts/make_label_sheets.py` | Claude | Code style check passed; Claude checked row counts, shared rows, hidden guesses and matching text; no test of its own; human review pending | None so far |
 | 2026-12-02 | `docs/HANDOFF.md`, team constraints in `CLAUDE.md` | Claude | Written from the planning chat; to be read by Archit | — |
 | 2026-12-02 | Repo scaffold, `tests/test_parser.py`, CI workflow | Claude | Tests run locally (6 pass) | Test caught Kochi awards keyed on award no. instead of complaint no.; fixed in parser v3.1 |
 | 2026-12-01 | `scripts/parse_synopses.py` v2 → v3 | Claude | Run on 3 real text caches; 15 outcome guesses spot-checked (13 right, 1 ambiguous, 1 correctly unknown); leakage scan of model inputs = 0 | v2 only handled one layout (lost ~2/3 of awards); dedupe collapsed all rows without a case no.; header lines attached to the wrong award |
