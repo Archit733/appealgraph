@@ -62,7 +62,7 @@ Context for any AI coding agent (or new teammate) picking up AppealGraph. Writte
 - **Quality:** people agree on outcome (kappa 0.89); win-vs-loss labels about 91% right. Reasons are rough (kappa 0.48; about 65–75% right).
 - **Leakage:** the ruling still leaks into `pre_decision_text` in about 30% of awards, including about 1 in 4 heading-split awards. So the **headline model uses structured fields only**. Text models use only `text_ok` awards (a person marked the split Y): 26 for now.
 - **Amounts (for Phase 6):** `claimed_amount_guess` and `awarded_amount_guess` are parser guesses, not yet checked. Lakh/crore wording and multiple amounts per award need work before use.
-- **Data storage:** DVC, store in a private Google Drive folder; each person sets the path in their local DVC config.
+- **Data storage:** DVC, store in a private Google Drive folder; each person sets the path in their local DVC config. The PDFs are **not** in DVC: the Google Drive app renamed DVC's PDF files (added `.pdf`), which broke `dvc pull`. They are a plain folder, `AppealGraph-private/raw_pdfs/`. Don't put binary files into DVC through the Drive app.
 
 ## Phase 2 in detail (original plan)
 

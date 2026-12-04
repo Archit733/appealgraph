@@ -22,7 +22,7 @@ It is decision support built on 2004–2017 precedent, not advice on today's rul
 
 **Current dataset: v2** (`data/awards_v4.csv`), with one checked outcome and reason per award and where each label came from.
 
-Data is **not** in git. It is versioned with DVC in a private Google Drive folder shared within the team. To get it: install Google Drive for desktop, add the shared folder to My Drive, then
+Data is **not** in git. Labels and datasets are versioned with DVC in a private Google Drive folder shared within the team. The 48 source PDFs are a plain folder there (`raw_pdfs/`); copy them into `data/raw/`. To get the rest: install Google Drive for desktop, add the shared folder to My Drive, then
 
 ```bash
 pip install -r requirements-dev.txt
