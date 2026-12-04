@@ -1,6 +1,10 @@
 # data stays local (DVC-tracked once set up)
-data/*
+data/**
+# let Git and DVC look inside data/ folders, but every file in them stays hidden
+!data/**/
 !data/README.md
+# DVC receipt files (hashes and sizes only, no data)
+!data/*.dvc
 *.pdf
 
 # python

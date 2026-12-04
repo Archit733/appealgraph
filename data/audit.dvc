@@ -1,0 +1,6 @@
+outs:
+- md5: aad0aa90ffe01b3fd2de9b8f34c4ee50.dir
+  size: 1060998
+  nfiles: 17
+  hash: md5
+  path: audit
