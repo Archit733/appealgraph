@@ -5,14 +5,16 @@ Usage (from the repo root):
     python3 scripts/build_dataset_v2.py   # data/awards_v3.csv + data/audit/* -> data/awards_v4.csv (never overwrites)
 
 Rules (pinned by tests/test_human_dataset_v2.py, written by Archit first):
-- Each label is chosen separately for outcome and reason: hand label, else local-AI label, else parser guess, else blank ("none").
+- Each label is chosen separately for outcome and reason: shared final answer ("final"), else a person's label ("hand"),
+  else local-AI label ("ai"), else parser guess ("parser"), else blank ("none").
 - Blank, UNKNOWN and UNCLEAR are "no answer" and fall through to the next source.
-- A shared final answer (label30_final.csv) wins over the two people's own labels.
 - Two people giving different outcomes or reasons with no final answer stops the build (ValueError), never a silent pick.
-- Any label outside the agreed codes stops the build.
+- Two different AI answers for one award stop the build, unless a final or hand label settles that field.
+- Any label outside the agreed codes, or any label whose text_sha1 matches no award, stops the build.
 - split_ok: a final answer wins; otherwise any person's N makes it N.
 - target: ALLOWED / PARTLY_ALLOWED -> 1, DISMISSED -> 0, anything else -> blank (not used for outcome training).
-- text_ok: split at a heading, outcome not from the AI, and split_ok not N. Only these awards may feed text models.
+- text_ok: split at a heading, outcome not from the AI, and a person marked split_ok = Y. Only these awards may feed text models.
+- year_estimated: the award has a year but no award date, so the year was worked out, not read.
 Prints counts only, never award text.
 """
 
@@ -50,11 +52,19 @@ def _clean(table, columns, allowed, where):
     return table
 
 
-def _one_hand_value(values, sha, field):
+def _one_value(values, sha, field, who):
+    """The single answer given for one field, or "" if none. Two different answers stop the build."""
     given = sorted({v for v in values if v})
     if len(given) > 1:
-        raise ValueError(f"hand labels conflict for {sha} on {field}: {given}; add a final answer")
+        fix = "add a final answer" if who == "hand" else "add a hand label to settle it"
+        raise ValueError(f"{who} labels conflict for {sha} on {field}: {given}; {fix}")
     return given[0] if given else ""
+
+
+def _check_matched(table, award_shas, name):
+    orphans = sorted(set(table["text_sha1"]) - award_shas)
+    if orphans:
+        raise ValueError(f"{name}: {len(orphans)} labels match no award (unmatched text_sha1), e.g. {orphans[:3]}")
 
 
 def build_dataset_v2(awards, hand_labels, ai_labels, final_labels=None):
@@ -68,34 +78,29 @@ def build_dataset_v2(awards, hand_labels, ai_labels, final_labels=None):
     parser = _clean(awards[["text_sha1", "outcome_guess", "reason_guess"]], ["outcome_guess", "reason_guess"],
                     [OUTCOMES, REASONS], "parser guesses")
 
-    for name, table in (("AI labels", ai), ("final labels", final)):
-        if table["text_sha1"].duplicated().any():
-            raise ValueError(f"{name} must have one row per text_sha1")
+    award_shas = set(awards["text_sha1"])
+    for name, table in (("hand labels", hand), ("AI labels", ai), ("final labels", final)):
+        _check_matched(table, award_shas, name)
+    if final["text_sha1"].duplicated().any():
+        raise ValueError("final labels must have one row per text_sha1")
     hand_by = {sha: g for sha, g in hand.groupby("text_sha1")}
-    ai_by = ai.set_index("text_sha1")
+    ai_by = {sha: g for sha, g in ai.groupby("text_sha1")}
     final_by = final.set_index("text_sha1")
 
     rows = []
     for sha, guess_outcome, guess_reason in parser.itertuples(index=False):
-        h = hand_by.get(sha)
+        h, a = hand_by.get(sha), ai_by.get(sha)
         f = final_by.loc[sha] if sha in final_by.index else None
-        person = {}
-        for field in fields:
-            if f is not None and f[field]:
-                person[field] = f[field]
-            elif h is None:
-                person[field] = ""
-            elif field == "split_ok":
-                marks = set(h[field])
-                person[field] = "N" if "N" in marks else "Y" if "Y" in marks else ""
-            else:
-                person[field] = _one_hand_value(h[field], sha, field)
-        a = ai_by.loc[sha] if sha in ai_by.index else None
-        row = {"split_ok": person["split_ok"]}
-        for name, hand_value, ai_col, guess in (("outcome", person["outcome_true"], "outcome_ai", guess_outcome),
-                                                ("reason", person["reason_true"], "reason_ai", guess_reason)):
-            ai_value = a[ai_col] if a is not None else ""
-            for value, source in ((hand_value, "hand"), (ai_value, "ai"), (guess, "parser"), ("", "none")):
+        row = {}
+        h_split = set(h["split_ok"]) if h is not None else set()
+        row["split_ok"] = (f["split_ok"] if f is not None and f["split_ok"]
+                           else "N" if "N" in h_split else "Y" if "Y" in h_split else "")
+        for name, field, ai_col, guess in (("outcome", "outcome_true", "outcome_ai", guess_outcome),
+                                           ("reason", "reason_true", "reason_ai", guess_reason)):
+            final_value = f[field] if f is not None else ""
+            hand_value = "" if final_value or h is None else _one_value(h[field], sha, field, "hand")
+            ai_value = "" if final_value or hand_value or a is None else _one_value(a[ai_col], sha, ai_col, "AI")
+            for value, source in ((final_value, "final"), (hand_value, "hand"), (ai_value, "ai"), (guess, "parser"), ("", "none")):
                 if value or source == "none":
                     row[f"{name}_true"], row[f"{name}_source"] = value, source
                     break
@@ -107,8 +112,11 @@ def build_dataset_v2(awards, hand_labels, ai_labels, final_labels=None):
         out[col] = labels[col].to_numpy()
     out["target"] = pd.Series([1 if o in WIN else 0 if o in LOSS else "" for o in out["outcome_true"]], dtype=object)
     out["group"] = out["period_year"].map(group_of_year)
+    year = out["period_year"].fillna("").astype(str).str.strip()
+    date = out["award_date"].fillna("").astype(str).str.strip() if "award_date" in out else pd.Series("", index=out.index)
+    out["year_estimated"] = year.ne("") & date.eq("")
     out["text_ok"] = (out["split_method"].astype(str).str.startswith("header")
-                      & out["outcome_source"].ne("ai") & out["split_ok"].ne("N"))
+                      & out["outcome_source"].ne("ai") & out["split_ok"].eq("Y"))
     return out
 
 
@@ -137,9 +145,7 @@ def main():
     awards = awards[awards["is_health"].eq("True")].reset_index(drop=True)
     ai = pd.concat([_read(AUDIT / "ai_labels.csv"), _read(AUDIT / "ai_labels_train_unknown.csv")], ignore_index=True)
     ai = ai[["text_sha1", "outcome_ai", "reason_ai"]]
-    twice = int(ai["text_sha1"].duplicated().sum())
-    ai = ai.drop_duplicates("text_sha1", keep="first")  # labelled twice: keep the audit-file answer (all such awards have hand labels)
-    print(f"AI labelled {twice} awards twice; kept the first audit-file answer")
+    print(f"AI labelled {int(ai['text_sha1'].duplicated().sum())} awards twice (a clash stops the build unless a hand label settles it)")
     out = build_dataset_v2(awards, load_hand_labels(), ai, _read(AUDIT / "label30_final.csv"))
     out.to_csv(OUT, index=False)
     print(f"{OUT}: {len(out)} health awards")

@@ -38,20 +38,26 @@ spec.loader.exec_module(p)
 
 
 def _awards(*rows):
-    """Rows are (award_id, year, split_method, parser_outcome, parser_reason)."""
-    return pd.DataFrame(
-        [
-            {
-                "award_id": award_id,
-                "text_sha1": f"hash-{award_id}",
-                "period_year": str(year),
-                "split_method": split_method,
-                "outcome_guess": parser_outcome,
-                "reason_guess": parser_reason,
-            }
-            for award_id, year, split_method, parser_outcome, parser_reason in rows
-        ]
-    )
+    """Rows are (award_id, year, split_method, parser_outcome, parser_reason[, award_date])."""
+    records = []
+    for row in rows:
+        if len(row) == 5:
+            award_id, year, split_method, parser_outcome, parser_reason = row
+            award_date = ""
+        elif len(row) == 6:
+            award_id, year, split_method, parser_outcome, parser_reason, award_date = row
+        else:
+            raise ValueError("Each award fixture needs five or six fields")
+        records.append({
+            "award_id": award_id,
+            "text_sha1": f"hash-{award_id}",
+            "period_year": "" if year is None else str(year),
+            "award_date": award_date,
+            "split_method": split_method,
+            "outcome_guess": parser_outcome,
+            "reason_guess": parser_reason,
+        })
+    return pd.DataFrame(records)
 
 
 def _hand(*rows):
@@ -206,7 +212,7 @@ def test_shared_final_answer_resolves_conflicting_hand_labels():
     result = build(awards, hand=hand, final=final).iloc[0]
 
     assert result["outcome_true"] == "PARTLY_ALLOWED"
-    assert result["outcome_source"] == "hand"
+    assert result["outcome_source"] == "final"
 
 
 def test_output_has_one_row_per_input_award_without_duplicates():
@@ -330,3 +336,106 @@ def test_text_ok_is_true_for_heading_split_without_ai_outcome_or_human_n():
 
     assert result["outcome_source"] == "hand"
     assert bool(result["text_ok"]) is True
+
+# Additional dataset-v2 checks requested for the next implementation pass.
+
+def test_text_ok_is_false_when_hand_split_check_is_blank():
+    awards = _awards(("A", 2008, "header", "DISMISSED", "PED"))
+    hand = _hand(("A", "Archit", "DISMISSED", "PED", ""))
+    result = build(awards, hand=hand).iloc[0]
+    assert bool(result["text_ok"]) is False
+
+
+def test_unmatched_hand_label_raises_error():
+    awards = _awards(("A", 2008, "header", "DISMISSED", "PED"))
+    hand = _hand(("ORPHAN", "Archit", "DISMISSED", "PED", "Y"))
+    with pytest.raises(ValueError, match="no award|unmatched|orphan"):
+        build(awards, hand=hand)
+
+
+def test_unmatched_ai_label_raises_error():
+    awards = _awards(("A", 2008, "header", "DISMISSED", "PED"))
+    ai = _ai(("ORPHAN", "ALLOWED", "WAIT"))
+    with pytest.raises(ValueError, match="no award|unmatched|orphan"):
+        build(awards, ai=ai)
+
+
+def test_unmatched_final_label_raises_error():
+    awards = _awards(("A", 2008, "header", "DISMISSED", "PED"))
+    final = _final(("ORPHAN", "ALLOWED", "WAIT", "Y"))
+    with pytest.raises(ValueError, match="no award|unmatched|orphan"):
+        build(awards, final=final)
+
+
+def test_final_outcome_source_and_hand_reason_source_are_independent():
+    awards = _awards(("A", 2008, "header", "DISMISSED", "PED"))
+    hand = _hand(("A", "Archit", "DISMISSED", "PED", "Y"))
+    final = _final(("A", "ALLOWED", "", "Y"))
+    result = build(awards, hand=hand, final=final).iloc[0]
+    assert result["outcome_true"] == "ALLOWED"
+    assert result["outcome_source"] == "final"
+    assert result["reason_true"] == "PED"
+    assert result["reason_source"] == "hand"
+
+
+def test_duplicate_identical_ai_outcomes_are_accepted():
+    awards = _awards(("A", 2008, "header", "DISMISSED", "PED"))
+    ai = _ai(("A", "ALLOWED", "WAIT"), ("A", "ALLOWED", "WAIT"))
+    result = build(awards, ai=ai).iloc[0]
+    assert result["outcome_true"] == "ALLOWED"
+    assert result["outcome_source"] == "ai"
+
+
+def test_conflicting_ai_outcomes_are_resolved_by_hand_label():
+    awards = _awards(("A", 2008, "header", "DISMISSED", "PED"))
+    hand = _hand(("A", "Archit", "PARTLY_ALLOWED", "PED", "Y"))
+    ai = _ai(("A", "ALLOWED", "WAIT"), ("A", "DISMISSED", "WAIT"))
+    result = build(awards, hand=hand, ai=ai).iloc[0]
+    assert result["outcome_true"] == "PARTLY_ALLOWED"
+    assert result["outcome_source"] == "hand"
+
+
+def test_conflicting_ai_outcomes_without_hand_resolution_raise_error():
+    awards = _awards(("A", 2008, "header", "DISMISSED", "PED"))
+    ai = _ai(("A", "ALLOWED", "WAIT"), ("A", "DISMISSED", "WAIT"))
+    with pytest.raises(ValueError, match="AI labels conflict|ai.*conflict"):
+        build(awards, ai=ai)
+
+
+def test_year_estimated_is_false_when_award_date_is_present():
+    awards = _awards(("A", 2008, "header", "DISMISSED", "PED", "2008-05-01"))
+    result = build(awards).iloc[0]
+    assert bool(result["year_estimated"]) is False
+
+
+def test_year_estimated_is_true_when_year_exists_but_award_date_is_blank():
+    awards = _awards(("A", 2008, "header", "DISMISSED", "PED", ""))
+    result = build(awards).iloc[0]
+    assert bool(result["year_estimated"]) is True
+
+
+def test_year_estimated_is_false_when_year_and_award_date_are_blank():
+    awards = _awards(("A", None, "header", "DISMISSED", "PED", ""))
+    result = build(awards).iloc[0]
+    assert bool(result["year_estimated"]) is False
+
+
+def test_conflicting_hand_reasons_without_final_answer_raise_error():
+    awards = _awards(("A", 2008, "header", "DISMISSED", "PED"))
+    hand = _hand(
+        ("A", "Archit", "DISMISSED", "PED", "Y"),
+        ("A", "Harsha", "DISMISSED", "WAIT", "Y"),
+    )
+    with pytest.raises(ValueError, match="conflict|clash|disagree"):
+        build(awards, hand=hand)
+
+
+def test_duplicate_award_text_sha1_raises_error():
+    awards = _awards(
+        ("A", 2008, "header", "DISMISSED", "PED"),
+        ("B", 2009, "header", "ALLOWED", "WAIT"),
+    )
+    awards.loc[1, "text_sha1"] = awards.loc[0, "text_sha1"]
+    with pytest.raises(ValueError):
+        build(awards)
+

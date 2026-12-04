@@ -8,11 +8,12 @@
 
 ### Where the labels come from
 
-Each label is picked from the first source that has an answer: shared final answer, then a person's hand label, then the local AI, then the parser.
+Each label is picked from the first source that has an answer: shared final answer, then a person's hand label, then the local AI, then the parser. The build stops if two people, or two AI runs, disagree with nothing to settle it, or if any label matches no award.
 
 | Source | Outcome | Reason |
 |---|---|---|
-| Hand (Archit, Harsha) | 255 | 255 |
+| Shared final answer (Archit and Harsha settled together) | 30 | 30 |
+| Hand (one person) | 225 | 225 |
 | Local AI (qwen3.5:9b, on our own laptop) | 728 | 668 |
 | Parser keywords | 3,667 | 2,901 |
 | No label | 114 | 940 |
@@ -30,11 +31,12 @@ Each label is picked from the first source that has an answer: shared final answ
 
 ### New columns
 
-- `outcome_true`, `reason_true`, with `outcome_source`, `reason_source` (`hand`, `ai`, `parser`, `none`).
+- `outcome_true`, `reason_true`, with `outcome_source`, `reason_source` (`final`, `hand`, `ai`, `parser`, `none`).
 - `split_ok`: Y or N where a person checked whether the facts part hides the ruling.
 - `target`: 1 = win (allowed or partly allowed), 0 = loss (dismissed), blank = not used for outcome training.
 - `group`: train 2004–10, val 2011–12, test 2013–14, shifted 2016–17, none.
-- `text_ok`: the award may feed a text model (split at a heading, outcome not from the AI, not marked N). 674 awards.
+- `text_ok`: the award may feed a text model: split at a heading, outcome not from the AI, and a person marked the split Y. **26 awards** (train 12, val 9, test 3, shifted 2). A heading split alone is not safe: hand checks found the ruling leaking in 9 of 35 heading-split awards.
+- `year_estimated`: True when the award has a year but no award date, so the year was worked out rather than read. 162 awards.
 
 ### Wins and losses by group
 
@@ -50,7 +52,7 @@ The test years are mostly losses (24% wins against 57% in training). Expect this
 
 ### Known limits added in v2
 
-1. **The ruling leaks into the facts** in about 30% of awards (hand check: hidden in 69%, target 98%). So the headline model uses structured fields only; text models use only `text_ok` awards.
+1. **The ruling leaks into the facts** in about 30% of awards (hand check: hidden in 69%, target 98%). So the headline model uses structured fields only; text models use only `text_ok` awards, which leaves them very small until more awards are checked by hand.
 2. **AI outcome labels** (728 awards, mostly 2004–10 awards the parser could not read) are about 90% right and are marked `ai`.
 3. **Reason labels are rough:** people agree on only about half, and parser and AI are right on about 65–75%.
 
