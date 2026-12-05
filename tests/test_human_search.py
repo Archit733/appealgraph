@@ -153,3 +153,91 @@ def test_clause_wording_returns_none_before_first_version(clause_table):
 
 def test_clause_wording_does_not_borrow_another_insurers_version(clause_table):
     assert s.clause_wording(clause_table, "4.1", "NEW INDIA", "2014-06-01") is None
+
+# D. Meaning search with a deterministic fake embedding model
+
+
+def fake_embed(texts):
+    table = {
+        "query": [1, 0],
+        "close": [0.9, 0.1],
+        "far": [0, 1],
+    }
+    return [table[text] for text in texts]
+
+
+def test_meaning_search_excludes_future_awards():
+    awards = _awards(
+        ("E", "2007-01-01", 2007, "close"),
+        ("F", "2010-01-01", 2010, "close"),
+    )
+
+    result = s.meaning_search("query", awards, "2009-01-01", fake_embed)
+
+    assert "E" in result
+    assert "F" not in result
+
+
+def test_meaning_search_ranks_closest_award_first():
+    awards = _awards(
+        ("G", "2006-01-01", 2006, "close"),
+        ("H", "2006-02-01", 2006, "far"),
+    )
+
+    result = s.meaning_search("query", awards, "2009-01-01", fake_embed)
+
+    assert result[0] == "G"
+
+
+def test_meaning_search_respects_k_limit():
+    awards = _awards(
+        ("A", "2005-01-01", 2005, "close"),
+        ("B", "2006-01-01", 2006, "far"),
+        ("C", "2007-01-01", 2007, "close"),
+    )
+
+    result = s.meaning_search("query", awards, "2009-01-01", fake_embed, k=2)
+
+    assert len(result) == 2
+
+
+def test_meaning_search_rejects_decision_text_column():
+    awards = _awards(
+        ("A", "2005-01-01", 2005, "close"),
+    )
+    awards["post_decision_text"] = "far"
+
+    with pytest.raises(ValueError, match="decision"):
+        s.meaning_search(
+            "query",
+            awards,
+            "2009-01-01",
+            fake_embed,
+            text_column="post_decision_text",
+        )
+
+
+def test_meaning_search_never_sends_future_text_to_the_model():
+    seen = []
+
+    def recording_embed(texts):
+        seen.extend(texts)
+        return fake_embed(texts)
+
+    awards = _awards(
+        ("E", "2007-01-01", 2007, "close"),
+        ("F", "2010-01-01", 2010, "far"),
+    )
+
+    s.meaning_search("query", awards, "2009-01-01", recording_embed)
+
+    assert "far" not in seen
+
+# E. Local-only embedding safety
+
+
+def test_ollama_embedder_refuses_non_local_host_and_cloud_model():
+    with pytest.raises(ValueError):
+        s.ollama_embedder("nomic-embed-text", "http://example.com:11434")
+    with pytest.raises(ValueError):
+        s.ollama_embedder("gpt-oss:20b-cloud", "http://127.0.0.1:11434")

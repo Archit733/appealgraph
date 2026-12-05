@@ -7,10 +7,20 @@ Rules (pinned by tests/test_human_search.py, written by Archit first):
 - keyword_search: the k earlier awards whose facts part is most similar to the query, most similar first. Awards that
   share no words with the query are left out. It reads only pre_decision_text, never the decision part. The word
   weights are learned from the earlier awards only, so nothing from the future leaks in.
+- meaning_search: like keyword_search, but ranks by closeness in meaning (cosine similarity of numbers from an
+  embedding model, passed in as `embed`). Only earlier awards' facts are ever sent to the model.
+- ollama_embedder: an `embed` function for a model on this laptop only. A non-local host or a cloud model is refused,
+  because award text must never leave the laptop.
 - clause_wording: the wording of a clause for one insurer on one date, or None if no version was in force then.
   It never borrows a newer, older or other insurer's version.
 """
 
+import ipaddress
+import json
+import urllib.request
+from urllib.parse import urlparse
+
+import numpy as np
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import linear_kernel
@@ -49,6 +59,52 @@ def keyword_search(query, awards, cutoff, k=5, text_column=FACTS):
     order = sorted(range(len(scores)), key=lambda i: -scores[i])
     ids = pool["award_id"].tolist()
     return [ids[i] for i in order if scores[i] > 0][:k]
+
+
+def meaning_search(query, awards, cutoff, embed, k=5, text_column=FACTS):
+    if text_column != FACTS:
+        raise ValueError(f"search reads only the facts part ({FACTS}), never the decision part; got {text_column!r}")
+    pool = earlier_awards(awards, cutoff)
+    if pool.empty:
+        return []
+    docs = np.asarray(embed(pool[FACTS].fillna("").astype(str).tolist()), dtype=float)
+    q = np.asarray(embed([str(query)])[0], dtype=float)
+    norms = np.linalg.norm(docs, axis=1) * np.linalg.norm(q)
+    scores = np.divide(docs @ q, norms, out=np.zeros(len(docs)), where=norms > 0)
+    order = sorted(range(len(scores)), key=lambda i: -scores[i])
+    ids = pool["award_id"].tolist()
+    return [ids[i] for i in order][:k]
+
+
+def _is_local(host):
+    name = urlparse(host).hostname or ""
+    if name == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(name).is_loopback
+    except ValueError:
+        return False
+
+
+def ollama_embedder(model, host="http://127.0.0.1:11434", batch=32):
+    """An embed function for a local Ollama model. Refuses other hosts and cloud models. Remembers texts it has seen."""
+    if not _is_local(host):
+        raise ValueError(f"embedding host must be this laptop (localhost), got {host!r}: award text never leaves the laptop")
+    if "cloud" in model.lower():
+        raise ValueError(f"{model!r} runs in the cloud; use a model that runs on this laptop")
+    memory = {}
+
+    def embed(texts):
+        missing = [t for t in dict.fromkeys(texts) if t not in memory]
+        for i in range(0, len(missing), batch):
+            part = missing[i:i + batch]
+            body = json.dumps({"model": model, "input": part, "truncate": True}).encode()
+            req = urllib.request.Request(f"{host}/api/embed", body, {"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=600) as r:
+                memory.update(zip(part, json.load(r)["embeddings"]))
+        return [memory[t] for t in texts]
+
+    return embed
 
 
 def clause_wording(table, clause, insurer, on_date):
