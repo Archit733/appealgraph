@@ -4,6 +4,8 @@ Scores and the test-run log for Phase 3.
 Rules (pinned by tests/test_human_phase3.py, written by Archit first):
 - auroc: how well wins are ranked above losses (1 = perfect, 0.5 = coin flip). Needs both wins and losses.
 - within_group_auroc: AUROC inside each office, size-weighted; offices with one kind of answer are skipped.
+- varies_within_groups: whether a model gives different chances inside at least one office (if not, it cannot rank
+  cases within an office, and its within-office AUROC is 0.5 by definition).
 - brier: mean squared gap between the predicted chance and what happened (0 = perfect).
 - fit_calibrator: learns how to adjust a model's chances on cases with known results (Platt scaling), keeping the
   order of cases; the adjusted average matches the real win rate on those cases.
@@ -73,6 +75,12 @@ def fit_calibrator(p, y):
             b = (lo + hi) / 2
             lo, hi = (b, hi) if _sigmoid(x + b).mean() < y.mean() else (lo, b)
     return lambda new_p: _sigmoid(a * _logit(new_p) + b)
+
+
+def varies_within_groups(p, groups):
+    """True if, in at least one group (office), the model gives different chances to different cases."""
+    p, groups = np.asarray(p, dtype=float), np.asarray(groups)
+    return bool(any(np.ptp(p[groups == g]) > 1e-12 for g in np.unique(groups)))
 
 
 def brier(y, p):

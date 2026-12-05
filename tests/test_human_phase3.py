@@ -363,3 +363,16 @@ def test_fit_calibrator_average_matches_observed_win_rate():
 
     assert sum(out) / len(out) == pytest.approx(0.5, abs=0.01)
 
+# J. Within-office variation: can a model rank cases inside one office?
+
+def test_varies_within_groups_is_false_when_each_office_has_one_chance():
+    p = [0.2, 0.2, 0.7, 0.7]
+    groups = ["A", "A", "B", "B"]
+    assert e.varies_within_groups(p, groups) is False
+
+
+def test_varies_within_groups_is_true_when_an_office_has_different_chances():
+    p = [0.2, 0.3, 0.7, 0.7]
+    groups = ["A", "A", "B", "B"]
+    assert e.varies_within_groups(p, groups) is True
+

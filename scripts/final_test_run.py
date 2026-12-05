@@ -43,7 +43,7 @@ def scores(y, p, office):
     out = {"n": len(y), "real win rate": float(y.mean()), "average predicted": float(np.mean(p)), "Brier": e.brier(y, p)}
     lo, hi = e.bootstrap_interval(y, p, e.brier, n=tb.N_BOOT, seed=tb.SEED)
     out["Brier 95%"] = f"[{lo:.3f}, {hi:.3f}]"
-    if len(set(p.round(12))) > len(set(office)):  # the model can rank inside offices
+    if e.varies_within_groups(p, office):  # the model can rank cases inside at least one office
         out["within-office AUROC"] = tb.within(y, both)
         lo, hi = e.bootstrap_interval(y, both, tb.within, n=tb.N_BOOT, seed=tb.SEED)
         out["within-office 95%"] = f"[{lo:.3f}, {hi:.3f}]"
