@@ -267,3 +267,57 @@ def test_log_test_run_appends_different_model_names_to_same_file(tmp_path):
     content = log.read_text()
     assert "model_a" in content
     assert "model_b" in content
+
+# G. Within-office AUROC: calculate within each office, skip single-class
+# offices, and weight each eligible office by its number of awards.
+
+def test_within_group_auroc_ranks_winners_correctly_within_each_office():
+    y = [0, 1, 0, 1]
+    probabilities = [0.1, 0.2, 0.8, 0.9]
+    groups = ["A", "A", "B", "B"]
+    assert e.within_group_auroc(y, probabilities, groups) == pytest.approx(1.0)
+
+
+def test_within_group_auroc_skips_offices_with_only_one_class():
+    y = [0, 1, 1, 1]
+    probabilities = [0.1, 0.9, 0.95, 0.05]
+    groups = ["A", "A", "B", "B"]
+    assert e.within_group_auroc(y, probabilities, groups) == pytest.approx(1.0)
+
+
+def test_within_group_auroc_weights_offices_by_number_of_awards():
+    y = [0, 0, 1, 1, 0, 1]
+    probabilities = [0.1, 0.2, 0.8, 0.9, 0.9, 0.1]
+    groups = ["A", "A", "A", "A", "B", "B"]
+    # Office A: AUROC 1.0 (4 awards); office B: AUROC 0.0 (2 awards).
+    assert e.within_group_auroc(y, probabilities, groups) == pytest.approx(2 / 3)
+
+
+# H. Practice split within the 2004–10 training period: 2004–08 is
+# the early subset and 2009–10 is the late subset.
+
+def test_split_train_by_year_separates_early_and_late_training_rows():
+    rows = _row_awards(
+        ("A", "train", 1, False),
+        ("B", "train", 0, False),
+        ("C", "train", 1, False),
+        ("D", "train", 0, False),
+    )
+    rows["period_year"] = [2005, 2008, 2009, 2010]
+
+    early, late = f.split_train_by_year(rows, 2008)
+
+    assert set(early["award_id"]) == {"A", "B"}
+    assert set(late["award_id"]) == {"C", "D"}
+
+
+def test_split_train_by_year_rejects_validation_rows():
+    rows = _row_awards(
+        ("A", "train", 1, False),
+        ("B", "val", 0, False),
+    )
+    rows["period_year"] = [2008, 2011]
+
+    with pytest.raises(ValueError, match="train"):
+        f.split_train_by_year(rows, 2008)
+

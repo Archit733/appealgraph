@@ -3,6 +3,7 @@ Scores and the test-run log for Phase 3.
 
 Rules (pinned by tests/test_human_phase3.py, written by Archit first):
 - auroc: how well wins are ranked above losses (1 = perfect, 0.5 = coin flip). Needs both wins and losses.
+- within_group_auroc: AUROC inside each office, size-weighted; offices with one kind of answer are skipped.
 - brier: mean squared gap between the predicted chance and what happened (0 = perfect).
 - bootstrap_interval: 95% range of a score from resampling; the same seed gives the same range.
 - log_test_run: each model's one final test run is written once; a second run of the same model is refused.
@@ -20,6 +21,24 @@ def auroc(y, p):
     if len(set(y.tolist())) < 2:
         raise ValueError("AUROC needs both wins and losses")
     return float(roc_auc_score(y, np.asarray(p, dtype=float)))
+
+
+def within_group_auroc(y, p, groups):
+    """AUROC worked out inside each group (office), averaged with bigger groups weighing more.
+
+    Groups with only wins or only losses are skipped. Book selection that makes whole offices win or lose
+    cannot inflate this score, because it only compares awards from the same office.
+    """
+    y, p, groups = np.asarray(y, dtype=int), np.asarray(p, dtype=float), np.asarray(groups)
+    total, weight = 0.0, 0
+    for g in np.unique(groups):
+        inside = groups == g
+        if len(set(y[inside].tolist())) == 2:
+            total += auroc(y[inside], p[inside]) * inside.sum()
+            weight += int(inside.sum())
+    if weight == 0:
+        raise ValueError("no group has both wins and losses")
+    return total / weight
 
 
 def brier(y, p):

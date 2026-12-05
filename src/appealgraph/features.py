@@ -6,6 +6,7 @@ Rules (pinned by tests/test_human_phase3.py, written by Archit first):
 - build_features: exactly the ALLOWED columns, in that order; blank categories become "UNKNOWN".
 - insurer_past_win_rate: (wins + 1) / (decided + 2) over the same insurer's strictly earlier wins and losses.
   An award with no date is counted only from the following year, and itself sees only earlier years.
+- split_train_by_year: early / late training rows, for a practice exam inside 2004-10. Refuses non-train rows.
 - rows_for: one year group with a win/loss target. Validation and test leave out guessed years.
   Test groups are locked unless allow_test=True.
 """
@@ -72,6 +73,14 @@ def build_features(awards):
             out[col] = awards[col].fillna("").astype(str).str.strip().replace("", "UNKNOWN")
     check_allowed(out.columns)
     return out
+
+
+def split_train_by_year(rows, last_early_year):
+    """Split training rows into early (year <= last_early_year) and late (after it), for a practice exam inside 2004-10."""
+    if not rows["group"].eq("train").all():
+        raise ValueError("split_train_by_year only splits train rows (2004-10)")
+    year = pd.to_numeric(rows["period_year"], errors="coerce")
+    return rows[year <= last_early_year], rows[year > last_early_year]
 
 
 def rows_for(awards, part, allow_test=False):
