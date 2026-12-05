@@ -22,3 +22,5 @@ jobs:
         run: ruff check .
       - name: Tests
         run: pytest -q
+      - name: Quality gate report is current
+        run: python scripts/check_gate.py
