@@ -31,6 +31,10 @@ def main():
     print("Summary:", summary)
     for alert in m.alerts(summary) or ["none"]:
         print("Alert:", alert)
+    comparison = m.compare_shadow(entries)
+    if comparison["compared"]:
+        ready, reasons = m.ready_to_switch(comparison)
+        print("Shadow:", comparison, "->", "READY to switch" if ready else "not ready: " + "; ".join(reasons))
     awards = pd.read_csv(DATA, dtype=str, keep_default_na=False)
     train = awards[awards["group"].eq("train")]
     answered = [e for e in entries if e.get("status") == "answered"]

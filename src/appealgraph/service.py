@@ -10,6 +10,9 @@ Rules (pinned by tests/test_human_service.py, written by Archit first):
 - Every request adds one line to the trace file (JSON): time, request id, version, the claim's date, insurer, office,
   reason and clauses, the tools used, the recommendation, the citation check and how long it took.
   The facts text is never written to the trace.
+- shadow_fn (optional): a new version that answers every claim too. Users only ever see the current answer; the
+  diary records the shadow's recommendation, its citation check and whether the two agreed. If the shadow crashes,
+  the user still gets the current answer and the diary notes the crash.
 - serve() only listens on this laptop (127.0.0.1, localhost or ::1); inside our container (APPEALGRAPH_IN_CONTAINER=1)
   also 0.0.0.0, which docker-compose.yml opens on 127.0.0.1 only.
 """
@@ -40,7 +43,7 @@ class Claim(BaseModel):
     policy_category: str = ""
 
 
-def create_app(answer_fn, trace_path):
+def create_app(answer_fn, trace_path, shadow_fn=None):
     trace_path = Path(trace_path)
     app = FastAPI(title="AppealGraph assistant", version=VERSION)
 
@@ -64,9 +67,18 @@ def create_app(answer_fn, trace_path):
         except ValueError as error:
             trace({**entry, "status": "refused", "reason": str(error), "ms": round((time.perf_counter() - start) * 1000)})
             raise HTTPException(status_code=400, detail=str(error)) from error
-        trace({**entry, "status": "answered", "tool_calls": result.get("tool_calls", []),
-               "recommendation": result.get("recommendation"), "citations_ok": result.get("citations_ok"),
-               "ms": round((time.perf_counter() - start) * 1000)})
+        entry.update({"status": "answered", "tool_calls": result.get("tool_calls", []),
+                      "recommendation": result.get("recommendation"), "citations_ok": result.get("citations_ok"),
+                      "ms": round((time.perf_counter() - start) * 1000)})
+        if shadow_fn is not None:  # the new version answers too; only the diary sees its answer
+            try:
+                other = shadow_fn(claim)
+                entry.update({"shadow_recommendation": other.get("recommendation"),
+                              "shadow_citations_ok": other.get("citations_ok"),
+                              "agree": other.get("recommendation") == result.get("recommendation")})
+            except Exception as error:  # a broken new version must never break the service
+                entry["shadow_error"] = type(error).__name__
+        trace(entry)
         return {**{k: result.get(k) for k in PUBLIC_KEYS}, "version": VERSION, "request_id": request_id}
 
     return app

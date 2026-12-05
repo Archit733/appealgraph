@@ -7,6 +7,8 @@ Usage (from the repo root):
 Same assistant as scripts/run_assistant.py: 2004-12 awards only, the clause table, the Phase 3 model, qwen3.5:9b
 through Ollama on this laptop. Claims dated in the test years are refused (status 400).
 Every request is traced to data/traces/service.jsonl (no facts text).
+Shadow rollout: APPEALGRAPH_SHADOW_MODEL=qwen3.5:4b python3 scripts/serve.py runs that model as a shadow
+(see docs/release_guide.md).
 """
 
 import importlib.util
@@ -18,6 +20,7 @@ import pandas as pd
 ROOT = Path(__file__).parents[1]
 TRACE = ROOT / "data" / "traces" / "service.jsonl"
 BIND = os.environ.get("APPEALGRAPH_BIND", "127.0.0.1")  # the container sets 0.0.0.0 (allowed only inside it)
+SHADOW_MODEL = os.environ.get("APPEALGRAPH_SHADOW_MODEL", "")  # e.g. qwen3.5:4b; empty = no shadow
 
 
 def load(path, name):
@@ -38,7 +41,11 @@ def build_app():
              "clause_info": lambda claim: ra.t.clause_info(claim, table),
              "outcome_chance": lambda claim: ra.t.outcome_chance(claim, predict)}
     llm = ra.a.ollama_llm(ra.MODEL)
-    return s, s.create_app(answer_fn=lambda claim: ra.a.answer_claim(claim, tools, llm), trace_path=TRACE)
+    shadow_fn = None
+    if SHADOW_MODEL:  # a new version to try in the shadow: same tools and rules, another local model
+        shadow_llm = ra.a.ollama_llm(SHADOW_MODEL)
+        shadow_fn = lambda claim: ra.a.answer_claim(claim, tools, shadow_llm)  # noqa: E731
+    return s, s.create_app(answer_fn=lambda claim: ra.a.answer_claim(claim, tools, llm), trace_path=TRACE, shadow_fn=shadow_fn)
 
 
 if __name__ == "__main__":
