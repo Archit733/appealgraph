@@ -1,0 +1,155 @@
+"""Human-written tests for temporal award search and clause wording."""
+
+import importlib.util
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+SRC = Path(__file__).parents[1] / "src" / "appealgraph"
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, SRC / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+s = load("search")
+
+
+def _awards(*rows):
+    """Rows: (award_id, award_date, period_year, pre_decision_text)."""
+    return pd.DataFrame(
+        rows,
+        columns=["award_id", "award_date", "period_year", "pre_decision_text"],
+    )
+
+
+# A. Only earlier cases
+
+
+def test_earlier_awards_excludes_same_day_and_future_awards():
+    awards = _awards(
+        ("A", "2008-01-01", 2008, "facts A"),
+        ("B", "2008-06-01", 2008, "facts B"),
+        ("C", "2009-01-01", 2009, "facts C"),
+    )
+
+    result = s.earlier_awards(awards, "2008-06-01")
+
+    assert set(result["award_id"]) == {"A"}
+
+
+def test_earlier_awards_excludes_undated_award_during_its_own_year():
+    awards = _awards(("D", None, 2008, "facts D"))
+
+    result = s.earlier_awards(awards, "2008-12-01")
+
+    assert set(result["award_id"]) == set()
+
+
+def test_earlier_awards_includes_undated_award_from_next_year():
+    awards = _awards(("D", None, 2008, "facts D"))
+
+    result = s.earlier_awards(awards, "2009-02-01")
+
+    assert set(result["award_id"]) == {"D"}
+
+
+# B. Keyword search over facts only
+
+
+def test_keyword_search_includes_matching_earlier_award_not_future_award():
+    sentence = "pre-existing diabetes excluded under clause 4.1"
+    awards = _awards(
+        ("E", "2007-01-01", 2007, sentence),
+        ("F", "2010-01-01", 2010, sentence),
+    )
+
+    result = s.keyword_search(sentence, awards, "2009-01-01")
+
+    assert "E" in result
+    assert "F" not in result
+
+
+def test_keyword_search_ranks_most_similar_facts_first():
+    awards = _awards(
+        ("G", "2006-01-01", 2006, "claim for diabetes treatment rejected as pre-existing disease"),
+        ("H", "2006-02-01", 2006, "cataract surgery rejected under waiting period"),
+    )
+
+    result = s.keyword_search("pre-existing diabetes", awards, "2009-01-01")
+
+    assert result[0] == "G"
+
+
+def test_keyword_search_respects_k_limit():
+    awards = _awards(
+        ("A", "2005-01-01", 2005, "diabetes treatment claim"),
+        ("B", "2006-01-01", 2006, "cataract surgery claim"),
+        ("C", "2007-01-01", 2007, "heart treatment claim"),
+        ("D", "2008-01-01", 2008, "accident injury claim"),
+        ("E", "2008-02-01", 2008, "hospitalisation claim"),
+    )
+
+    result = s.keyword_search("claim treatment", awards, "2009-01-01", k=2)
+
+    assert len(result) == 2
+
+
+def test_keyword_search_rejects_decision_text_column():
+    awards = _awards(
+        ("A", "2005-01-01", 2005, "facts about a claim"),
+    )
+    awards["post_decision_text"] = "decision wording"
+
+    with pytest.raises(ValueError, match="decision"):
+        s.keyword_search(
+            "claim",
+            awards,
+            "2009-01-01",
+            text_column="post_decision_text",
+        )
+
+
+# C. Clause wording as of a particular date and insurer
+
+
+@pytest.fixture
+def clause_table():
+    return pd.DataFrame(
+        [
+            {
+                "clause": "4.1",
+                "insurer": "ORIENTAL",
+                "valid_from": "2013-04-01",
+                "valid_to": "2015-03-31",
+                "wording": "version A",
+            },
+            {
+                "clause": "4.1",
+                "insurer": "ORIENTAL",
+                "valid_from": "2015-04-01",
+                "valid_to": None,
+                "wording": "version B",
+            },
+        ]
+    )
+
+
+def test_clause_wording_returns_version_in_force_on_date(clause_table):
+    assert s.clause_wording(clause_table, "4.1", "ORIENTAL", "2014-06-01") == "version A"
+
+
+def test_clause_wording_returns_current_version_after_change(clause_table):
+    assert s.clause_wording(clause_table, "4.1", "ORIENTAL", "2016-01-01") == "version B"
+
+
+def test_clause_wording_returns_none_before_first_version(clause_table):
+    assert s.clause_wording(clause_table, "4.1", "ORIENTAL", "2010-01-01") is None
+
+
+def test_clause_wording_does_not_borrow_another_insurers_version(clause_table):
+    assert s.clause_wording(clause_table, "4.1", "NEW INDIA", "2014-06-01") is None
