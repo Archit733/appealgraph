@@ -52,7 +52,7 @@ Context for any AI coding agent (or new teammate) picking up AppealGraph. Writte
 | 3 | Classical baselines + conservative-model comparison | Done: see `docs/model_card.md` and `docs/test_runs.md` (PR #2) |
 | 4 | Knowledge graph and retrieval | Done (PR #4 merged): `docs/search_card.md`, `docs/rules_sources.md` |
 | 5 | Agents and MCP tools | Done (PR #5): one assistant with tools, `docs/assistant_card.md`; money tool waits for Phase 6 |
-| 6 | Finance layer (Harsha) | Started |
+| 6 | Finance layer (Harsha) | Amounts done (PR #3 merged): `docs/finance_amounts.md`; money tool for the assistant next |
 | 7 | Productionise (Docker Compose, CI eval gate, tracing, local LLM, injection suite) | Done (branch phase7-production): `docs/operations_card.md`, `docs/release_guide.md` |
 | 8 | Drift study and handover | |
 
