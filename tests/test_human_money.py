@@ -94,7 +94,6 @@ def test_later_awards_never_enter_history(money, claim, history, predict):
 def test_each_skip_rule_independently_and_string_false_is_false(money, claim, history, predict):
     # Repair one skipped award at a time: it should start counting (4 -> 5).
     for award_id, column, value in [
-        ("E6", "outcome_true", "ALLOWED"),
         ("E7", "review_required", False),
         ("E8", "awarded_inr", 80000),
         ("E9", "award_date", "2009-06-01"),
@@ -102,6 +101,10 @@ def test_each_skip_rule_independently_and_string_false_is_false(money, claim, hi
         altered = history.copy(deep=True)
         altered.loc[altered.award_id == award_id, column] = value
         assert run_money(money, claim, altered, predict)["n_earlier"] == 5, award_id
+    altered = history.copy(deep=True)
+    altered.loc[altered.award_id == "E6", "outcome_true"] = "ALLOWED"
+    altered.loc[altered.award_id == "E6", "awarded_inr"] = 60000
+    assert run_money(money, claim, altered, predict)["n_earlier"] == 5, "E6"
     altered = history.copy(deep=True)
     altered["review_required"] = altered["review_required"].astype(object)
     altered.loc[altered.award_id == "E7", "review_required"] = "False"
@@ -190,3 +193,49 @@ def test_money_tool_does_not_change_the_four_of_five_rule(money, history, predic
     assert won4["recommendation"] == "settle"
     won3 = run(["ALLOWED", "ALLOWED", "ALLOWED", "DISMISSED", "DISMISSED"])
     assert won3["recommendation"] == "pass to a human"
+
+
+def _loader_awards():
+    return pd.DataFrame([
+        {"award_id": "E1", "award_date": "2009-01-01", "outcome_true": "ALLOWED", "reason_true": "PED"},
+        {"award_id": "E2", "award_date": "2010-01-01", "outcome_true": "PARTLY_ALLOWED", "reason_true": "WAIT"},
+    ])
+
+
+def _loader_finance(tmp_path, include_version=True):
+    rows = [
+        {"award_id": "E1", "awarded_inr": 100000, "disputed_inr": 100000, "review_required": False},
+        {"award_id": "E2", "awarded_inr": 50000, "disputed_inr": 100000, "review_required": False},
+    ]
+    finance = pd.DataFrame(rows)
+    if include_version:
+        finance["source_dataset_md5"] = "aaa"
+    path = tmp_path / "finance_versioned.csv"
+    finance.to_csv(path, index=False)
+    return path
+
+
+def test_loader_rejects_awards_finance_version_mismatch(money, tmp_path):
+    finance = _loader_finance(tmp_path)
+    with pytest.raises(ValueError, match="rebuild"):
+        money.load_money_history(_loader_awards(), finance, awards_md5="bbb")
+
+
+def test_loader_accepts_matching_awards_finance_versions(money, tmp_path):
+    finance = _loader_finance(tmp_path)
+    joined = money.load_money_history(_loader_awards(), finance, awards_md5="aaa")
+    assert set(joined["award_id"]) == {"E1", "E2"}
+
+
+def test_loader_rejects_missing_finance_version(money, tmp_path):
+    finance = _loader_finance(tmp_path, include_version=False)
+    with pytest.raises(ValueError):
+        money.load_money_history(_loader_awards(), finance, awards_md5="aaa")
+
+
+def test_zero_awarded_amount_is_excluded_from_recovery_median(money, claim, history, predict):
+    altered = history.copy(deep=True)
+    altered.loc[altered.award_id == "E1", "awarded_inr"] = 0
+    result = run_money(money, claim, altered, predict)
+    assert result["n_earlier"] == 3
+    assert result["typical_recovery"] == pytest.approx(0.5)

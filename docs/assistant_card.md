@@ -78,7 +78,7 @@ Checked automatically, not by hand. Logged in `docs/test_runs.md`.
 5. **Only one person rated it,** and only on practice cases.
 6. **The facts text was left out of every run,** so no names could reach the answers. A real user would type their own facts, which the assistant would then also see.
 7. **Pre-2012 clause wording is mostly missing** (see `docs/rules_sources.md`).
-8. **The money estimate rests on few awards.** Only 30 awards from 2004–12 have both amounts readable and unflagged. When patients won, they usually got the full disputed amount (median share 1.0), so the estimate is close to chance × disputed amount. Qwen sometimes gives the disputed amount but not the estimate in its answer.
+8. **The money estimate rests on few awards.** Only 30 awards from 2004–12 have both amounts readable and unflagged. When patients won, 16 of these 30 got the full disputed amount and the rest got less (median share 1.0), so the estimate is close to chance × disputed amount. Rerun the count with `python3 scripts/money_history_check.py`. Qwen sometimes gives the disputed amount but not the estimate in its answer.
 9. **The results above come from the instructions before the money tool was added.** The new instructions name every tool in rule 1. In the quality gate (5 practice cases) Qwen then used the chance tool every time, and gave 1 firm answer ("settle"), which passed the 4-of-5 check.
 
 ## How to use it

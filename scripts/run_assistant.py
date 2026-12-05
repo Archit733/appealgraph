@@ -13,6 +13,7 @@ own years). Prints the answers, which are built only from tool results.
 
 import argparse
 import csv
+import hashlib
 import importlib.util
 from pathlib import Path
 
@@ -71,7 +72,8 @@ def load_history():
         print(f"Note: {FINANCE} not found (run dvc pull); the money tool will have no history")
         return None
     awards = pd.read_csv(ROOT / DATA, dtype=str, keep_default_na=False)
-    return mo.load_money_history(awards[awards["group"].isin(["train", "val"])], ROOT / FINANCE)
+    awards_md5 = hashlib.md5((ROOT / DATA).read_bytes()).hexdigest()  # refuse a finance file built from another dataset
+    return mo.load_money_history(awards[awards["group"].isin(["train", "val"])], ROOT / FINANCE, awards_md5=awards_md5)
 
 
 def build_tools(awards, table, predict, history):
