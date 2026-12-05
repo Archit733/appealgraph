@@ -7,6 +7,9 @@ Rules (pinned by tests/test_human_assistant.py, written by Archit first):
 - The final answer must cite only cases and clauses that a tool returned (tools.unsupported_citations). One retry is
   allowed; after that, or after max_steps, or with any recommendation other than "settle", "stand firm" or
   "pass to a human", the recommendation becomes "pass to a human".
+- A firm recommendation needs agreeing evidence, checked in code after the model answers: "settle" only if at least 4
+  similar cases were won by the patient (allowed or partly allowed), "stand firm" only if at least 4 were dismissed.
+  Otherwise, or if similar cases were never looked up, it becomes "pass to a human". Other outcomes count neither way.
 - Claims dated in the test years are refused unless allow_test=True.
 - The model sees the claim and the tool results, never award text (the tools return none).
 """
@@ -19,6 +22,8 @@ from pathlib import Path
 HERE = Path(__file__).parent
 RECOMMENDATIONS = ("settle", "stand firm", "pass to a human")
 ESCALATE = "pass to a human"
+WINS, LOSSES = ("ALLOWED", "PARTLY_ALLOWED"), ("DISMISSED",)
+AGREE = 4
 
 
 def _load(name):
@@ -52,6 +57,15 @@ def _result(answer, recommendation, calls, citations_ok, results):
             "tool_results": results}
 
 
+def _supported(recommendation, results):
+    """Whether the similar cases agree strongly enough for a firm recommendation."""
+    if recommendation not in ("settle", "stand firm"):
+        return True
+    outcomes = [str(case.get("outcome", "")).upper() for case in results.get("similar_cases") or []]
+    side = WINS if recommendation == "settle" else LOSSES
+    return sum(o in side for o in outcomes) >= AGREE
+
+
 def answer_claim(claim, tools, llm, max_steps=6, allow_test=False):
     tools_mod._check_date(claim, allow_test)
     messages = [{"role": "system", "content": INSTRUCTIONS},
@@ -81,7 +95,9 @@ def answer_claim(claim, tools, llm, max_steps=6, allow_test=False):
             if unsupported:
                 return _result(answer, ESCALATE, calls, False, results)
             recommendation = str(reply.get("recommendation", "")).strip().lower()
-            return _result(answer, recommendation if recommendation in RECOMMENDATIONS else ESCALATE, calls, True, results)
+            if recommendation not in RECOMMENDATIONS or not _supported(recommendation, results):
+                recommendation = ESCALATE
+            return _result(answer, recommendation, calls, True, results)
         messages.append({"role": "user", "content": "Reply with JSON only, as described."})
     return _result(f"No final answer within {max_steps} steps.", ESCALATE, calls, True, results)
 

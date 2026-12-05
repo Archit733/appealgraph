@@ -42,6 +42,14 @@ TOOLS = {
 }
 
 
+def tools_with(*outcomes):
+    cases = [
+        {"award_id": f"A0000{i}", "outcome": outcome, "why": "same reason"}
+        for i, outcome in enumerate(outcomes, start=1)
+    ]
+    return {**TOOLS, "similar_cases": lambda claim: cases}
+
+
 def _claim(**overrides):
     claim = {
         "claim_date": "2011-06-01",
@@ -62,7 +70,7 @@ def test_answer_claim_runs_requested_tool_and_returns_valid_answer():
     )
     result = a.answer_claim(_claim(), TOOLS, llm)
     assert result["tool_calls"] == ["similar_cases"]
-    assert result["recommendation"] == "settle"
+    assert result["recommendation"] == "pass to a human"
     assert result["citations_ok"] is True
     assert "A00012" in result["answer"]
 
@@ -75,7 +83,7 @@ def test_answer_claim_ignores_unknown_tool_without_crashing():
     )
     result = a.answer_claim(_claim(), TOOLS, llm)
     assert "made_up_tool" not in result["tool_calls"]
-    assert result["recommendation"] == "settle"
+    assert result["recommendation"] == "pass to a human"
     assert result["citations_ok"] is True
 
 
@@ -114,3 +122,59 @@ def test_answer_claim_keeps_test_years_locked():
     llm = scripted({"answer": "Fine.", "recommendation": "settle"})
     with pytest.raises(ValueError, match="test"):
         a.answer_claim(_claim(claim_date="2014-03-01"), TOOLS, llm)
+
+def test_settle_kept_when_four_of_five_similar_cases_were_won():
+    llm = scripted(
+        {"tool": "similar_cases"},
+        {"answer": "Summary of the evidence.", "recommendation": "settle"},
+    )
+    tools = tools_with(
+        "ALLOWED", "ALLOWED", "ALLOWED", "PARTLY_ALLOWED", "DISMISSED"
+    )
+    result = a.answer_claim(_claim(), tools, llm)
+    assert result["recommendation"] == "settle"
+
+
+def test_settle_escalated_when_fewer_than_four_similar_cases_were_won():
+    llm = scripted(
+        {"tool": "similar_cases"},
+        {"answer": "Summary of the evidence.", "recommendation": "settle"},
+    )
+    tools = tools_with(
+        "ALLOWED", "PARTLY_ALLOWED", "DISMISSED", "REMANDED", "CLOSED"
+    )
+    result = a.answer_claim(_claim(), tools, llm)
+    assert result["recommendation"] == "pass to a human"
+
+
+def test_stand_firm_kept_when_four_of_five_similar_cases_were_dismissed():
+    llm = scripted(
+        {"tool": "similar_cases"},
+        {"answer": "Summary of the evidence.", "recommendation": "stand firm"},
+    )
+    tools = tools_with(
+        "DISMISSED", "DISMISSED", "DISMISSED", "DISMISSED", "ALLOWED"
+    )
+    result = a.answer_claim(_claim(), tools, llm)
+    assert result["recommendation"] == "stand firm"
+
+
+def test_stand_firm_escalated_when_fewer_than_four_cases_were_dismissed():
+    llm = scripted(
+        {"tool": "similar_cases"},
+        {"answer": "Summary of the evidence.", "recommendation": "stand firm"},
+    )
+    tools = tools_with(
+        "DISMISSED", "ALLOWED", "PARTLY_ALLOWED", "NOT_ENTERTAINABLE", "CLOSED"
+    )
+    result = a.answer_claim(_claim(), tools, llm)
+    assert result["recommendation"] == "pass to a human"
+
+
+def test_firm_recommendation_escalated_when_similar_cases_were_not_requested():
+    llm = scripted(
+        {"answer": "Summary of the evidence.", "recommendation": "stand firm"},
+    )
+    result = a.answer_claim(_claim(), TOOLS, llm)
+    assert result["recommendation"] == "pass to a human"
+
