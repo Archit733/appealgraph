@@ -56,6 +56,7 @@ Numbers in brackets are 95% ranges (Wilson).
 2. **The facts part is written after the decision**, and the ruling leaks into it in about 30% of awards. Text search on facts can partly match on that leak.
 3. **Pre-2012 policy wording was not found** (see `docs/rules_sources.md`); for those awards only the clause meaning and wording quoted inside awards are available.
 4. **Book selection** changes which awards exist in each period (see `docs/model_card.md`).
+5. **Clause numbers can change meaning between policy versions** (chapter 2 and 5 numbers do; chapter 4 exclusions agree in the versions we have). Graph search links on the number only, so a chapter-2 or chapter-5 match across periods may not be the same rule.
 
 ## How to use it (Phase 5)
 

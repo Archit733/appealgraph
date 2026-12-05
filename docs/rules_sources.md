@@ -29,6 +29,18 @@ To get them: download from the links above into `data/reference/policy_wordings/
 | Standard Mediclaim wording before 2012 (the 2007 version), which most 2004–11 awards were decided under | Insurer and IRDAI websites (only newer versions), Internet Archive copies of the New India, United India, Oriental and IRDA sites for 2004–2012 (no Mediclaim policy PDFs saved) | The clause **meaning** (the numbers are standard across the public insurers) plus the wording quoted inside the awards. The table marks the wording "not found for this period" |
 | New India Mediclaim 2012 | Listed on `old.irdai.gov.in`, which no longer exists; no Internet Archive copy | Same as above |
 
+## The clause table
+
+`scripts/build_clause_table.py` builds `data/reference/clause_table.csv` (local only), 185 rows:
+
+| Kind | Rows | What it holds | Used by `clause_wording`? |
+|---|---|---|---|
+| official | 166 | Every numbered clause of the two Oriental wordings, with its period | Yes |
+| quoted | 14 | Wording quoted inside 2005–2011 awards, checked by hand (Archit marked 14 of 15 as real policy wording), with the award's date | No: shown as evidence with its date; no period is claimed |
+| meaning | 5 | What 4.1, 4.2, 4.3, 4.8 and 4.10 meant in the old standard Mediclaim | No: a meaning, not wording |
+
+**Same number, different meaning.** Clause numbers in chapters 4 (exclusions) agree across the versions we have, but numbers in chapters 2 and 5 change. A clause number alone is safe for chapter 4; for others, check the period.
+
 ## What the clause numbers mean (public insurers' Mediclaim)
 
 | Clause | Meaning | Details that change by insurer and year |
@@ -37,5 +49,5 @@ To get them: download from the links above into `data/reference/policy_wordings/
 | 4.2 | Illness in the first 30 days excluded | Accidents are usually not excluded |
 | 4.3 | Named illnesses excluded in the first year(s) (cataract, hernia, piles and others) | The list and the waiting period |
 | 4.8, 4.10 | Hospital stay for tests only, or not needed | |
-| 5.3, 5.4 | Late notice, or late claim papers | The number of days allowed |
-| 2.1, 2.3 | Definitions (hospital; reasonable and customary charges) | |
+| 5.3, 5.4 | Late notice, or late claim papers (old standard Mediclaim) | **The numbers change:** in Oriental's 2013–14 wording, 5.3 is the free-look period, 5.4 premium payment, and notice / claim papers are 5.5 / 5.6 |
+| 2.x | Definitions | **The numbers change between versions:** for example 2.3 is the hospitalisation period in Oriental 2013–14 but "any one illness" in 2015–16 |
