@@ -53,7 +53,7 @@ Context for any AI coding agent (or new teammate) picking up AppealGraph. Writte
 | 4 | Knowledge graph and retrieval | Done (PR #4 merged): `docs/search_card.md`, `docs/rules_sources.md` |
 | 5 | Agents and MCP tools | Done (PR #5): one assistant with tools, `docs/assistant_card.md`; money tool waits for Phase 6 |
 | 6 | Finance layer (Harsha) | Started |
-| 7 | Productionise (Docker Compose, CI eval gate, tracing, local LLM, injection suite) | |
+| 7 | Productionise (Docker Compose, CI eval gate, tracing, local LLM, injection suite) | Done (branch phase7-production): `docs/operations_card.md`, `docs/release_guide.md` |
 | 8 | Drift study and handover | |
 
 ## Decisions made during Phase 2 (3–5 Dec 2026)

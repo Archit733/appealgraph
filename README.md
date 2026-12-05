@@ -61,7 +61,7 @@ ruff check .
 | 4 | Knowledge graph and retrieval | Done: [`docs/search_card.md`](docs/search_card.md), [`docs/rules_sources.md`](docs/rules_sources.md) |
 | 5 | Agents and MCP tools | Done: one assistant with tools, [`docs/assistant_card.md`](docs/assistant_card.md) (money tool after Phase 6) |
 | 6 | Finance layer | Started (Harsha) |
-| 7 | Productionise (containers, CI eval gate, tracing, local LLM) | |
+| 7 | Productionise (containers, CI eval gate, tracing, local LLM) | Done: [`docs/operations_card.md`](docs/operations_card.md), [`docs/release_guide.md`](docs/release_guide.md) |
 | 8 | Drift study and handover | |
 
 Splits (by award year): train 2004–2010 (grouped 5-fold CV by office), validation 2011–2012, test 2013–2014, shifted test 2016–2017.
