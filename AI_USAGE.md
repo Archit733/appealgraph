@@ -4,6 +4,7 @@ What AI tools wrote or changed, how it was checked, and what went wrong. Newest 
 
 | Date | Component | Tool | Human review / checks | Bugs found |
 |---|---|---|---|---|
+| 2026-12-05 | Prompt-injection guards in `src/appealgraph/assistant.py` (claim treated as data, facts cut to 4,000 characters) | Claude | Archit wrote 7 trick tests first: 5 passed with the existing rules (no change needed), 2 failed until the two guards were added; 249 tests pass. Trick sentences are test fixtures, not data | None |
 | 2026-12-05 | `scripts/final_assistant_run.py`, the one-time final assistant run, `docs/assistant_card.md` | Claude | Dry run on 3 practice cases first (nothing logged), then one real run on 15 random 2013-14 and 15 random 2016-17 claims, logged; the script refuses a second run. No made-up citations; 29 of 30 pass to a human; 1 firm answer, which was right; the chance tool was never asked for | None |
 | 2026-12-05 | 4-of-5 agreement rule in `src/appealgraph/assistant.py` | Claude | Archit wrote 5 tests first and updated 2 older ones the rule changes (5 failed before); 242 tests pass. Harsha agreed with the rule | None |
 | 2026-12-05 | `scripts/make_rating_sheet.py`; assistant run on Archit's 15 practice picks | Claude | All 15 used similar_cases and clause_info, 5 used outcome_chance; no made-up citations; 14 pass to a human, 1 settle (real outcome: dismissed). Archit's ratings: useful 2 on 8, 3 on 7 (mean 2.5 of 3); honest 14/15 (the settle answer was N); relevant 14/15 | The one firm recommendation was wrong and rated not honest |
