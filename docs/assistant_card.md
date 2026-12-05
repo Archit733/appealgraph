@@ -12,7 +12,7 @@ It can use 3 tools:
 
 | Tool | What it returns |
 |---|---|
-| `similar_cases` | Up to 5 earlier cases like this claim, their outcomes, and why each was picked (graph search) |
+| `similar_cases` | Up to 5 earlier cases like this claim, their outcomes, and why each was picked. **Graph search only:** hybrid search is not switched on, because in Phase 4 it did no better than keyword search |
 | `clause_info` | What each clause said on the claim date for that insurer; otherwise a quote from an earlier award; otherwise the clause's general meaning; otherwise "not found" |
 | `outcome_chance` | The Phase 3 model's chance that the patient wins, with a range and a "weak evidence" warning |
 
@@ -34,7 +34,7 @@ All of these are checked in code, not left to the AI. Each one has a test that A
 | Clause wording only from the claim's own time period | Old claims were judged on old wording |
 | Every case or clause in an answer must have come from a tool; one retry is allowed, then **pass to a human** | No made-up evidence |
 | Only known tools run, and only up to 6 steps | It can't wander off or loop forever |
-| **settle** needs at least 4 similar cases won by the patient; **stand firm** needs at least 4 lost; otherwise **pass to a human** | No firm answer without agreeing evidence |
+| **settle** needs at least 4 similar cases won by the patient; **stand firm** needs at least 4 lost; otherwise **pass to a human** | No firm answer without agreeing evidence. **This is a heuristic:** it cuts down wrong firm answers but cannot guarantee them, so a person must still check any firm answer |
 | The AI model and the embedding model must run on this laptop; cloud models are refused | Award text never leaves the laptop |
 
 **Tests:** `tests/test_human_tools.py` (12), `tests/test_human_assistant.py` (12), `tests/test_human_mcp.py` (6).
