@@ -48,8 +48,8 @@ Context for any AI coding agent (or new teammate) picking up AppealGraph. Writte
 |---|---|---|
 | 0 | Setup (repo, CI, rules, DVC) | Done; DVC store is a private Google Drive folder |
 | 1 | Data acquisition and parsing | Done (parser v3.2) |
-| 2 | Labels and leakage audit | Nearly done: dataset v2 (`data/awards_v4.csv`) built; see `docs/datasheet.md`. Left: labelling guide, merge PR #1 |
-| 3 | Classical baselines + conservative-model comparison | **Next** |
+| 2 | Labels and leakage audit | Done (PR #1 merged): dataset v2 (`data/awards_v4.csv`), `docs/datasheet.md`, `docs/labelling_guide.md` |
+| 3 | Classical baselines + conservative-model comparison | Done: see `docs/model_card.md` and `docs/test_runs.md` (PR #2) |
 | 4 | Knowledge graph and retrieval | |
 | 5 | Agents and MCP tools | |
 | 6 | Finance layer (Harsha) | Started |

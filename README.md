@@ -56,8 +56,8 @@ ruff check .
 |---|---|---|
 | 0 | Setup (repo, CI, DVC) | Done |
 | 1 | Data acquisition and parsing | Done (parser v3.2) |
-| 2 | Labels and leakage audit | Nearly done: dataset v2 built; labelling guide and merge left |
-| 3 | Classical baselines (incl. conservative-model comparison) | Next |
+| 2 | Labels and leakage audit | Done: dataset v2, [`docs/labelling_guide.md`](docs/labelling_guide.md) |
+| 3 | Classical baselines (incl. conservative-model comparison) | Done: [`docs/model_card.md`](docs/model_card.md) |
 | 4 | Knowledge graph and retrieval | |
 | 5 | Agents and MCP tools | |
 | 6 | Finance layer | Started (Harsha) |
