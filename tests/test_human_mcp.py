@@ -1,4 +1,5 @@
 import importlib.util
+import inspect
 from pathlib import Path
 
 import pandas as pd
@@ -138,3 +139,7 @@ def test_mcp_server_refuses_http_transport():
     server = _server()
     with pytest.raises(ValueError, match="stdio"):
         m.serve(server, transport="http")
+
+
+def test_mcp_server_takes_no_embedding_function():
+    assert "embed" not in inspect.signature(m.build_server).parameters

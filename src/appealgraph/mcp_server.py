@@ -5,6 +5,8 @@ Rules (pinned by tests/test_human_mcp.py, written by Archit first):
 - Exactly three tools: similar_cases, clause_info, outcome_chance. Each calls the same code as tools.py, so every
   safety rule there still applies (earlier cases only, no award text, test years locked, wording only from the right
   period, a weak-evidence warning).
+- It takes no meaning (embedding) model, so nothing can plug in one that runs off this laptop; similar_cases uses
+  graph search only (from Harsha's review).
 - The server runs only over stdio, a direct connection on this laptop. Web transports (sse, http) are refused, so
   award data cannot be reached over the network.
 - call(server, name, claim) is a small helper for tests and scripts: it returns the tool's result as plain Python, and
@@ -32,7 +34,7 @@ def _load(name):
 tools = _load("tools")
 
 
-def build_server(awards, clause_table, predict, embed=None):
+def build_server(awards, clause_table, predict):
     server = MCPServer("appealgraph", instructions="Tools for rejected health-insurance claims, using earlier Indian "
                        "Insurance Ombudsman decisions. All results are evidence for a person to weigh, not decisions.")
 
@@ -45,7 +47,7 @@ def build_server(awards, clause_table, predict, embed=None):
                       facts: str = "", policy_category: str = "") -> list:
         """Up to 5 earlier Ombudsman cases like this claim, with their outcome and why each was picked."""
         claim = claim_of(claim_date, insurer, office, reason, clauses, facts, policy_category)
-        return tools.similar_cases(claim, awards, k=5, embed=embed)
+        return tools.similar_cases(claim, awards, k=5)
 
     @server.tool()
     def clause_info(claim_date: str, insurer: str = "", office: str = "", reason: str = "", clauses: str = "",

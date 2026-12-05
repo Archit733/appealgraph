@@ -2,7 +2,8 @@
 The assistant's tools (Phase 5). Plain functions with the safety rules built in, so the language model cannot break them.
 
 Rules (pinned by tests/test_human_tools.py, written by Archit first):
-- similar_cases: earlier awards only (graph search first, then hybrid search to fill up if an embed function is given).
+- similar_cases: earlier awards only, found by graph search. (A hybrid top-up exists if an embed function is passed in,
+  but no launcher passes one: in Phase 4 hybrid did no better than keyword search. So in practice it is graph only.)
   Each result says why it was picked. No award text is ever returned (it can hold names). Claims dated in the test
   years are refused unless allow_test=True.
 - clause_info: for each clause in the claim, the official wording in force on the claim date for that insurer; else a
