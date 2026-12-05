@@ -5,6 +5,8 @@ Rules (pinned by tests/test_human_phase3.py, written by Archit first):
 - auroc: how well wins are ranked above losses (1 = perfect, 0.5 = coin flip). Needs both wins and losses.
 - within_group_auroc: AUROC inside each office, size-weighted; offices with one kind of answer are skipped.
 - brier: mean squared gap between the predicted chance and what happened (0 = perfect).
+- fit_calibrator: learns how to adjust a model's chances on cases with known results (Platt scaling), keeping the
+  order of cases; the adjusted average matches the real win rate on those cases.
 - bootstrap_interval: 95% range of a score from resampling; the same seed gives the same range.
 - log_test_run: each model's one final test run is written once; a second run of the same model is refused.
 """
@@ -13,7 +15,10 @@ import datetime as dt
 from pathlib import Path
 
 import numpy as np
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
+
+EPS = 1e-6
 
 
 def auroc(y, p):
@@ -39,6 +44,35 @@ def within_group_auroc(y, p, groups):
     if weight == 0:
         raise ValueError("no group has both wins and losses")
     return total / weight
+
+
+def _logit(p):
+    p = np.clip(np.asarray(p, dtype=float), EPS, 1 - EPS)
+    return np.log(p / (1 - p))
+
+
+def _sigmoid(z):
+    return 1 / (1 + np.exp(-z))
+
+
+def fit_calibrator(p, y):
+    """Learn an adjustment for a model's chances from cases whose results are known.
+
+    Fits chance = sigmoid(a * logit(p) + b). The slope a is kept positive so the order of cases never changes;
+    if the fitted slope is not positive, only the level b is adjusted (a = 1). Either way, the average adjusted
+    chance on the fitting cases equals their real win rate. Returns a function: new chances -> adjusted chances.
+    """
+    x, y = _logit(p), np.asarray(y, dtype=int)
+    if len(x) != len(y) or len(set(y.tolist())) < 2:
+        raise ValueError("need chances and results of the same length, with both wins and losses")
+    fit = LogisticRegression(C=1.0).fit(x.reshape(-1, 1), y)
+    a, b = float(fit.coef_[0, 0]), float(fit.intercept_[0])
+    if a <= 0:  # shift the level only: find b so the average adjusted chance equals the real win rate
+        a, lo, hi = 1.0, -20.0, 20.0
+        for _ in range(100):
+            b = (lo + hi) / 2
+            lo, hi = (b, hi) if _sigmoid(x + b).mean() < y.mean() else (lo, b)
+    return lambda new_p: _sigmoid(a * _logit(new_p) + b)
 
 
 def brier(y, p):

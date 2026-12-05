@@ -321,3 +321,45 @@ def test_split_train_by_year_rejects_validation_rows():
     with pytest.raises(ValueError, match="train"):
         f.split_train_by_year(rows, 2008)
 
+# I. Probability calibration: fitted adjustments should remain valid,
+# preserve ordering, correct overconfidence, and match the observed average.
+
+def test_fit_calibrator_outputs_probabilities_strictly_between_zero_and_one():
+    p = [0.9, 0.8, 0.7, 0.6, 0.9, 0.8]
+    y = [1, 0, 1, 0, 0, 1]
+    cal = e.fit_calibrator(p, y)
+
+    out = cal([0.01, 0.5, 0.99])
+
+    assert all(0 < value < 1 for value in out)
+
+
+def test_fit_calibrator_preserves_probability_order():
+    p = [0.9, 0.8, 0.7, 0.6, 0.9, 0.8]
+    y = [1, 0, 1, 0, 0, 1]
+    cal = e.fit_calibrator(p, y)
+
+    out = cal([0.2, 0.5, 0.8])
+
+    assert out[0] < out[1] < out[2]
+
+
+def test_fit_calibrator_pulls_overconfident_chances_toward_observed_rate():
+    p = [0.8, 0.8, 0.8, 0.8]
+    y = [1, 1, 0, 0]
+    cal = e.fit_calibrator(p, y)
+
+    out = cal([0.8])
+
+    assert out[0] == pytest.approx(0.5, abs=0.01)
+
+
+def test_fit_calibrator_average_matches_observed_win_rate():
+    p = [0.9, 0.8, 0.7, 0.6, 0.9, 0.8]
+    y = [1, 0, 1, 0, 0, 1]
+    cal = e.fit_calibrator(p, y)
+
+    out = cal(p)
+
+    assert sum(out) / len(out) == pytest.approx(0.5, abs=0.01)
+

@@ -9,6 +9,7 @@ Usage (from the repo root):
 2. Reasons from the facts only: hand reasons were chosen by people who saw the ruling.
    Replace them with the parser's reason, which reads the facts part only.
 3. Honest chances: group the predictions into five bands and compare the average predicted chance with the real win rate.
+4. Calibrator: train on 2004-08, fit the calibrator on 2009-10, check on 2011-12, using the tuned model (C=0.3).
 Prints numbers only, never award text.
 """
 
@@ -79,6 +80,27 @@ def main():
         print(f"  {name}: Brier {e.brier(y, p):.3f}; average predicted {p.mean():.0%} vs real {y.mean():.0%}")
         for pr, rl in zip(predicted, real):
             print(f"    predicted {pr:.0%} -> really won {rl:.0%}")
+    calibrator_check(awards, X)
+
+
+def calibrator_check(awards, X):
+    spec_t = importlib.util.spec_from_file_location("tune_logistic", HERE / "tune_logistic.py")
+    tl = importlib.util.module_from_spec(spec_t)
+    spec_t.loader.exec_module(tl)
+    train, val = f.rows_for(awards, "train"), f.rows_for(awards, "val")
+    early, late = f.split_train_by_year(train, 2008)
+    nums = tl.NUM_SETS["with year"]
+    cols = tb.CATS + nums
+    f.check_allowed(cols)
+    model = tl.model(0.3, nums).fit(X.loc[early.index, cols], early["target"].astype(int).to_numpy())
+    cal = e.fit_calibrator(model.predict_proba(X.loc[late.index, cols])[:, 1], late["target"].astype(int).to_numpy())
+    y = val["target"].astype(int).to_numpy()
+    raw = model.predict_proba(X.loc[val.index, cols])[:, 1]
+    print("\n4. Calibrator (train 2004-08, calibrate on 2009-10, check on 2011-12)")
+    for name, p in (("before", raw), ("after", cal(raw))):
+        real, predicted = calibration_curve(y, p, n_bins=5, strategy="quantile")
+        bands = ", ".join(f"{pr:.0%}->{rl:.0%}" for pr, rl in zip(predicted, real))
+        print(f"  {name:6}: average predicted {p.mean():.0%} vs real {y.mean():.0%}; Brier {e.brier(y, p):.3f}; bands {bands}")
 
 
 if __name__ == "__main__":
