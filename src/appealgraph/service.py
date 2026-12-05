@@ -10,6 +10,7 @@ Rules (pinned by tests/test_human_service.py, written by Archit first):
 - Every request adds one line to the trace file (JSON): time, request id, version, the claim's date, insurer, office,
   reason and clauses, the tools used, the recommendation, the citation check and how long it took.
   The facts text is never written to the trace.
+- disputed_inr (optional) is passed to the money tool; it must be above 0 (else status 422). It is not traced.
 - shadow_fn (optional): a new version that answers every claim too. Users only ever see the current answer; the
   diary records the shadow's recommendation, its citation check and whether the two agreed. If the shadow crashes,
   the user still gets the current answer and the diary notes the crash.
@@ -25,7 +26,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 VERSION = "assistant-1.0"
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
@@ -41,6 +42,7 @@ class Claim(BaseModel):
     clauses: str = ""
     facts: str = ""
     policy_category: str = ""
+    disputed_inr: float | None = Field(default=None, gt=0)  # optional; used by the money tool
 
 
 def create_app(answer_fn, trace_path, shadow_fn=None):

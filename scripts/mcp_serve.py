@@ -31,7 +31,7 @@ def build():
     awards = pd.read_csv(ROOT / ra.DATA, dtype=str, keep_default_na=False)
     awards = ra.c.add_clause_columns(awards[awards["group"].isin(["train", "val"]) & ra.lc.is_split(awards)])  # 2004-12 only
     table = pd.read_csv(ROOT / ra.TABLE, dtype=str, keep_default_na=False)
-    return m, m.build_server(awards, table, ra.make_predict(awards))
+    return m, m.build_server(awards, table, ra.make_predict(awards), money_history=ra.load_history())
 
 
 if __name__ == "__main__":

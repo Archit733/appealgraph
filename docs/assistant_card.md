@@ -6,19 +6,20 @@ One AI assistant, running on Qwen on this laptop, looks up the policy clause and
 
 ## What it does
 
-You give it a short claim form: date, insurer, office, policy type, the reason the insurer gave, and the clause numbers in the rejection letter.
+You give it a short claim form: date, insurer, office, policy type, the reason the insurer gave, and the clause numbers in the rejection letter. Optionally, the disputed amount in rupees (`disputed_inr`).
 
-It can use 3 tools:
+It can use 4 tools:
 
 | Tool | What it returns |
 |---|---|
 | `similar_cases` | Up to 5 earlier cases like this claim, their outcomes, and why each was picked. **Graph search only:** hybrid search is not switched on, because in Phase 4 it did no better than keyword search |
 | `clause_info` | What each clause said on the claim date for that insurer; otherwise a quote from an earlier award; otherwise the clause's general meaning; otherwise "not found" |
 | `outcome_chance` | The Phase 3 model's chance that the patient wins, with a range and a "weak evidence" warning |
+| `money_at_stake` | A rough money estimate: chance × disputed amount × the typical share paid in earlier awards the patient won (the middle value, from awards with readable amounts that Harsha's extractor did not flag). Costs and interest are left out. **Information only:** it never changes the recommendation |
 
 It then gives an explanation and one of three recommendations: **settle**, **stand firm**, or **pass to a human**.
 
-The same 3 tools are also offered through an MCP server (`scripts/mcp_serve.py`), which runs on this laptop only.
+The same 4 tools are also offered through an MCP server (`scripts/mcp_serve.py`), which runs on this laptop only.
 
 **Team decision:** one well-tested assistant, not three separate agents.
 
@@ -77,7 +78,8 @@ Checked automatically, not by hand. Logged in `docs/test_runs.md`.
 5. **Only one person rated it,** and only on practice cases.
 6. **The facts text was left out of every run,** so no names could reach the answers. A real user would type their own facts, which the assistant would then also see.
 7. **Pre-2012 clause wording is mostly missing** (see `docs/rules_sources.md`).
-8. **No money tool yet.** Harsha's money layer will be added once his pull request is merged.
+8. **The money estimate rests on few awards.** Only 30 awards from 2004–12 have both amounts readable and unflagged. When patients won, they usually got the full disputed amount (median share 1.0), so the estimate is close to chance × disputed amount. Qwen sometimes gives the disputed amount but not the estimate in its answer.
+9. **The results above come from the instructions before the money tool was added.** The new instructions name every tool in rule 1. In the quality gate (5 practice cases) Qwen then used the chance tool every time, and gave 1 firm answer ("settle"), which passed the 4-of-5 check.
 
 ## How to use it
 

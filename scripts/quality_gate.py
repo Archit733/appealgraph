@@ -35,9 +35,7 @@ def main():
     awards = ra.c.add_clause_columns(awards[awards["group"].isin(["train", "val"]) & ra.lc.is_split(awards)])  # 2004-12 only
     table = pd.read_csv(ROOT / ra.TABLE, dtype=str, keep_default_na=False)
     predict = ra.make_predict(awards)
-    tools = {"similar_cases": lambda claim: ra.t.similar_cases(claim, awards, k=5),
-             "clause_info": lambda claim: ra.t.clause_info(claim, table),
-             "outcome_chance": lambda claim: ra.t.outcome_chance(claim, predict)}
+    tools = ra.build_tools(awards, table, predict, ra.load_history())
     llm = ra.a.ollama_llm(ra.MODEL)
     picks = pd.read_csv(ROOT / ra.PICKS, dtype=str, keep_default_na=False)
     picks = picks[picks["pick_YN"].eq("Y")].sort_values("row", key=lambda r: r.astype(int)).head(N_CASES)

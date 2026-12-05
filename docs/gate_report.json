@@ -1,19 +1,19 @@
 {
   "passed": true,
   "reasons": [],
-  "fingerprint": "0fa24ea3f29aa90f20ba0965212a0c4d36bf5808a3affe86f0f5c6ad30b43346",
+  "fingerprint": "cfa656426e2cfd815fdf3422895a5a20303bfa4c4f48f9baa039d11cb7ce8657",
   "model": "qwen3.5:9b",
-  "time": "2026-12-05T10:30:19+00:00",
+  "time": "2026-12-05T10:53:51+00:00",
   "counts": {
     "runs": 5,
     "citations_ok": 5,
     "looked_up_similar_cases": 5,
     "looked_up_clauses": 5,
-    "asked_for_chance": 1,
+    "asked_for_chance": 5,
     "recommendations": {
-      "settle": 0,
+      "settle": 1,
       "stand firm": 0,
-      "pass to a human": 5
+      "pass to a human": 4
     },
     "errors": 0
   }

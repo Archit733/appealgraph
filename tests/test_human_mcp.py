@@ -95,13 +95,15 @@ def _server(awards=None):
         awards if awards is not None else _matching_awards(),
         _clause_table(),
         predict=lambda claim: (0.6, 0.45, 0.72),
+        money_history=pd.DataFrame(),
     )
 
 
-def test_mcp_server_exposes_exactly_the_three_expected_tools():
+def test_mcp_server_exposes_exactly_the_four_expected_tools():
     server = _server()
     assert m.tool_names(server) == [
         "clause_info",
+        "money_at_stake",
         "outcome_chance",
         "similar_cases",
     ]

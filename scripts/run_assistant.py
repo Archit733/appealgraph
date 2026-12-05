@@ -23,6 +23,7 @@ ROOT = Path(__file__).parents[1]
 DATA = Path("data/awards_v4.csv")
 TABLE = Path("data/reference/clause_table.csv")
 PICKS = Path("data/audit/phase5_candidates.csv")
+FINANCE = Path("data/finance/finance_amounts.csv")
 OUT = Path("data/audit/assistant_runs.csv")
 MODEL = "qwen3.5:9b"
 
@@ -37,6 +38,7 @@ def load(path, name):
 a = load(ROOT / "src" / "appealgraph" / "assistant.py", "assistant")
 t, f = a.tools_mod, load(ROOT / "src" / "appealgraph" / "features.py", "features")
 c = load(ROOT / "src" / "appealgraph" / "clauses.py", "clauses")
+mo = load(ROOT / "src" / "appealgraph" / "money.py", "money")
 lc = load(ROOT / "scripts" / "leakage_checks.py", "leakage_checks")
 tl = load(ROOT / "scripts" / "tune_logistic.py", "tune_logistic")
 NUMS = tl.NUM_SETS["with year"]
@@ -62,6 +64,24 @@ def make_predict(awards):
     return predict
 
 
+def load_history():
+    """Amounts for the money tool: 2004-12 awards only, joined with Harsha's finance file. None if the file is missing
+    (then the money tool says there are not enough earlier awards)."""
+    if not (ROOT / FINANCE).exists():
+        print(f"Note: {FINANCE} not found (run dvc pull); the money tool will have no history")
+        return None
+    awards = pd.read_csv(ROOT / DATA, dtype=str, keep_default_na=False)
+    return mo.load_money_history(awards[awards["group"].isin(["train", "val"])], ROOT / FINANCE)
+
+
+def build_tools(awards, table, predict, history):
+    """The assistant's four tools. Used by this script, scripts/serve.py and scripts/quality_gate.py."""
+    return {"similar_cases": lambda claim: t.similar_cases(claim, awards, k=5),
+            "clause_info": lambda claim: t.clause_info(claim, table),
+            "outcome_chance": lambda claim: t.outcome_chance(claim, predict),
+            "money_at_stake": lambda claim: mo.money_at_stake(claim, history, predict)}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int, default=3)
@@ -70,9 +90,12 @@ def main():
     awards = c.add_clause_columns(awards[awards["group"].isin(["train", "val"]) & lc.is_split(awards)])  # 2004-12 only
     table = pd.read_csv(TABLE, dtype=str, keep_default_na=False)
     predict = make_predict(awards)
-    tools = {"similar_cases": lambda claim: t.similar_cases(claim, awards, k=5),
-             "clause_info": lambda claim: t.clause_info(claim, table),
-             "outcome_chance": lambda claim: t.outcome_chance(claim, predict)}
+    history = load_history()
+    tools = build_tools(awards, table, predict, history)
+    disputed = {}  # each pick's disputed amount, from its facts only (Harsha's leakage rule), when it was read
+    if history is not None:
+        known = history[history["disputed_inr"].notna()]
+        disputed = dict(zip(known["award_id"], known["disputed_inr"]))
     llm = a.ollama_llm(MODEL)
     picks = pd.read_csv(PICKS, dtype=str, keep_default_na=False)
     picks = picks[picks["pick_YN"].eq("Y")].merge(awards[["text_sha1", "policy_category"]], on="text_sha1").head(limit)
@@ -80,7 +103,8 @@ def main():
     rows = []
     for p in picks.itertuples():
         claim = {"claim_date": p.award_date, "insurer": p.insurer, "office": p.office, "policy_category": p.policy_category,
-                 "reason": p.reason_true, "clauses": p.clauses_in_facts, "facts": ""}
+                 "reason": p.reason_true, "clauses": p.clauses_in_facts, "facts": "",
+                 "disputed_inr": disputed.get(p.award_id)}
         r = a.answer_claim(claim, tools, llm)
         rows.append({"award_id": p.award_id, "real_outcome": p.outcome_true, "recommendation": r["recommendation"],
                      "citations_ok": r["citations_ok"], "tool_calls": ";".join(r["tool_calls"]), "answer": r["answer"]})
@@ -91,6 +115,9 @@ def main():
         chance = r["tool_results"].get("outcome_chance")
         if chance:
             print(f"model chance: {chance['chance']:.0%} (range {chance['low']:.0%}-{chance['high']:.0%})")
+        money = r["tool_results"].get("money_at_stake")
+        if money:
+            print(f"money at stake: {money['expected_payout']} (from {money['n_earlier']} earlier awards) {money['note']}")
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with OUT.open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, list(rows[0]))
