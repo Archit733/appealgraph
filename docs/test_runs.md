@@ -1,0 +1,8 @@
+# Final test runs
+
+Each model is scored on the locked test years once. Never rerun to get a better number.
+
+| date | model | scores | note |
+|---|---|---|---|
+| 2026-12-05 | logistic regression, 6 facts, C=0.3, calibrated on 2011-12 | 2013-14 test: n 738, 2013-14 test: real win rate 0.2033, 2013-14 test: average predicted 0.6730, 2013-14 test: Brier 0.3638, 2013-14 test: Brier 95% [0.348, 0.380], 2013-14 test: within-office AUROC 0.5467, 2013-14 test: within-office 95% [0.463, 0.628], 2013-14 test: plain AUROC 0.7509, 2016-17 shifted test: n 139, 2016-17 shifted test: real win rate 0.7266, 2016-17 shifted test: average predicted 0.7929, 2016-17 shifted test: Brier 0.2001, 2016-17 shifted test: Brier 95% [0.158, 0.243], 2016-17 shifted test: within-office AUROC 0.5723, 2016-17 shifted test: within-office 95% [0.459, 0.689], 2016-17 shifted test: plain AUROC 0.5993 | trained 2004-10; chosen on practice years only; guessed years left out |
+| 2026-12-05 | office only (comparison) | 2013-14 test: n 738, 2013-14 test: real win rate 0.2033, 2013-14 test: average predicted 0.6049, 2013-14 test: Brier 0.2869, 2013-14 test: Brier 95% [0.280, 0.294], 2013-14 test: within-office AUROC 0.5000, 2013-14 test: plain AUROC 0.7709, 2016-17 shifted test: n 139, 2016-17 shifted test: real win rate 0.7266, 2016-17 shifted test: average predicted 0.5430, 2016-17 shifted test: Brier 0.2213, 2016-17 shifted test: Brier 95% [0.213, 0.229], 2016-17 shifted test: within-office AUROC 0.5000, 2016-17 shifted test: plain AUROC 0.6907 | trained 2004-10; chosen on practice years only; guessed years left out |
