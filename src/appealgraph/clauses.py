@@ -7,6 +7,8 @@ Rules (pinned by tests/test_human_clauses.py, written by Archit first):
 - add_clause_columns: clauses_in_facts from pre_decision_text only (the insurer's cited clause, known before the
   decision); clauses_in_decision from post_decision_text only (the Ombudsman's cited clause: for checking search
   results only, never a model input or a search key). Each column is the clause list joined with ";".
+- quote_in_text: a quote counts only if it has at least 5 words and its exact words appear in the text (ignoring
+  capital letters and extra spaces). This stops a language model's invented "quotes" from being used.
 """
 
 import re
@@ -31,3 +33,17 @@ def add_clause_columns(awards):
     out["clauses_in_facts"] = out["pre_decision_text"].map(lambda t: ";".join(find_clauses(t)))
     out["clauses_in_decision"] = out["post_decision_text"].map(lambda t: ";".join(find_clauses(t)))
     return out
+
+
+MIN_QUOTE_WORDS = 5
+
+
+def _plain(text):
+    text = str(text or "").replace("\u201c", '"').replace("\u201d", '"').replace("\u2018", "'").replace("\u2019", "'")
+    return " ".join(text.lower().split())
+
+
+def quote_in_text(quote, text):
+    """True only if the quote has at least 5 words and appears word for word in the text."""
+    q = _plain(quote)
+    return len(q.split()) >= MIN_QUOTE_WORDS and q in _plain(text)

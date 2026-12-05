@@ -92,3 +92,24 @@ def test_add_clause_columns_joins_multiple_fact_clauses_and_handles_empty_decisi
 def test_clauses_in_decision_is_not_an_allowed_feature():
     with pytest.raises(ValueError, match="Ombudsman"):
         f.check_allowed(["clauses_in_decision"])
+
+# D. Quote verification: reject invented and overly short quotations
+
+
+def test_quote_in_text_accepts_case_and_whitespace_variations():
+    quote = "any pre-existing condition is excluded"
+    text = "Clause 4.1 reads: Any pre-existing   condition is excluded."
+    assert c.quote_in_text(quote, text) is True
+
+
+def test_quote_in_text_rejects_quote_not_present_in_text():
+    quote = "illness in the first 30 days"
+    text = "Clause 4.1 reads: Any pre-existing condition is excluded."
+    assert c.quote_in_text(quote, text) is False
+
+
+def test_quote_in_text_rejects_quotes_shorter_than_five_words():
+    quote = "is excluded"
+    text = "Clause 4.1 reads: Any pre-existing condition is excluded."
+    assert c.quote_in_text(quote, text) is False
+
