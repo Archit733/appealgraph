@@ -17,7 +17,7 @@ import json
 import re
 from dataclasses import dataclass
 
-EXTRACTOR_VERSION = "amounts-1.0"
+EXTRACTOR_VERSION = "amounts-1.1"
 
 # ----------------------------------------------------------------- money mentions
 CURRENCY = r"(?:₹|Rs\.?|INR|Rupees?)"
@@ -39,8 +39,14 @@ _NEXT_CAPITAL = re.compile(r"\s*([A-Z\[(])")
 _LAST_TOKEN = re.compile(r"(\S+)$")
 _CLAUSE_SEP = re.compile(r"[,;:]|\b(?:and|but|whereas|while|though|however|whilst)\b", re.IGNORECASE)
 _LIST_SEP = re.compile(r"[,;:]")  # commas only: lets "bills of X and Y" pass "and" when looking back for a class
-# Complaint or case references such as GI-476/2011-2012, G-63/11/20/12-13, GI/341/NIA/11.
-CASE_REF_RE = re.compile(r"\b[A-Z]{1,4}[-/]\s?\d{1,6}(?:[/-]\d{1,4})*\b")
+# Complaint or case references such as GI-476/2011-2012, G-63/11/20/12-13, GI/341/NIA/11, and dotted
+# references such as "G 11.012.0145". The dotted form needs a letter prefix and the 3-3 digit shape, so dates
+# (13.5.2004, 28.09.2007) never match. Dotted references are keyed on their digits (see _ref_key).
+CASE_REF_RE = re.compile(
+    r"\b[A-Z]{1,4}[-/]\s?\d{1,6}(?:[/-]\d{1,4})*\b"
+    r"|\b[A-Z]{1,4}\s?\d{1,3}\.\d{3}\.\d{3,5}\b"
+)
+DOTTED_REF_RE = re.compile(r"\b[A-Z]{1,4}\s?(\d{1,3}\.\d{3}\.\d{3,5})\b")
 
 # ----------------------------------------------------------------- classes
 # Checked in this order within a clause; the first match wins.
@@ -49,7 +55,10 @@ IGNORE_RE = re.compile(
     r"limit(?:ed)? to|room rent|per day|per room|deductible|co-?pay|capped|\bcap of|maximum|sub-?limit|policy period",
     re.IGNORECASE,
 )
-EX_GRATIA_RE = re.compile(r"ex[\s-]?gratia|goodwill|as a gesture|out of compassion|humanitarian", re.IGNORECASE)
+# "ex-gratia", "ex gratia", "ex- gratia", "ex -gratia", "exgratia": any spacing or one hyphen around the gap.
+EX_GRATIA_RE = re.compile(r"\bex\s*-?\s*gratia|goodwill|as a gesture|out of compassion|humanitarian", re.IGNORECASE)
+# Interest wording. Interest is a separate award component and is never added to the principal (flagged only).
+INTEREST_RE = re.compile(r"\binterest\b|per annum|\bp\.a\.|\bper cent per\b", re.IGNORECASE)
 OFFER_RE = re.compile(
     r"\boffer(?:ed|s|ing)?\b|willing to pay|ready to pay|agreed to pay|proposed to pay|prepared to pay|\btender", re.IGNORECASE)
 AWARD_RE = re.compile(
@@ -200,8 +209,13 @@ class Found:
 
 
 def _ref_key(ref) -> str:
-    """The number that identifies a complaint, e.g. 476 for GI-476/2011-2012. Letters and year parts are ignored."""
-    m = re.search(r"\d+", str(ref or ""))
+    """The number that identifies a complaint, e.g. 476 for GI-476/2011-2012. Letters and year parts are ignored.
+    A dotted reference keeps its full digit shape (11.012.0145), because its first digit group is not unique."""
+    text = str(ref or "")
+    dotted = DOTTED_REF_RE.search(text)
+    if dotted:
+        return dotted.group(1)
+    m = re.search(r"\d+", text)
     return m.group() if m else ""
 
 
@@ -242,8 +256,12 @@ def classify_side(text: str, side: str, own_ref: str):
                 continue
             evidence = sentence[max(0, m.start - 100):m.end + 60].strip()
             found.append(Found(value=m.value, side=side, cls=cls, form=m.form, kw=kw, evidence=evidence, own_cited=own_cited))
-        if side == "post":
-            percents += [(float(p.group(1)), own_cited) for p in PERCENT_RE.finditer(sentence) if AWARD_RE.search(sentence)]
+        if side == "post" and AWARD_RE.search(sentence):
+            for p in PERCENT_RE.finditer(sentence):
+                # "8% interest from the date of repudiation" is interest, not a share of the award.
+                if INTEREST_RE.search(sentence[p.end():p.end() + 60]) or INTEREST_RE.search(sentence[max(0, p.start() - 30):p.start()]):
+                    continue
+                percents.append((float(p.group(1)), own_cited))
     return found, other_case, percents, ref_keys - {""}
 
 
@@ -270,22 +288,30 @@ def extract_award(row: dict) -> dict:
     """Resolve the amounts for one award.
 
     row needs: text_sha1, award_id, case_ref, outcome_true, pre_decision_text, post_decision_text.
-    Returns one flat dict, ready to write as a CSV row. Missing amounts are None, never zero, except a dismissed
-    complaint with no directive, which is recorded as awarded 0 with its source.
+    Returns one flat dict, ready to write as a CSV row. Missing amounts are None, never zero. A dismissed complaint
+    with no directive has no awarded amount: awarded_inr stays blank and awarded_source says "dismissed_no_directive".
+    That is "no monetary award", which is not the same as a confirmed zero (no rule emits a confirmed zero).
     """
     own = _ref_key(row.get("case_ref", ""))
     outcome = str(row.get("outcome_true", "") or "").strip().upper()
     pre = str(row.get("pre_decision_text", "") or "")
     post = str(row.get("post_decision_text", "") or "")
 
-    pre_found, pre_other, _, _ = classify_side(pre, "pre", own)
+    pre_found, pre_other, _, pre_refs = classify_side(pre, "pre", own)
     post_found, post_other, post_percents, post_refs = classify_side(post, "post", own)
-    # A ruling that covers other complaints too: only sentences that cite this complaint can give its amounts.
-    multi = bool(own) and bool(post_refs - {own})
+    # Complaint numbers anywhere in the record. Two or more distinct numbers: the record covers more than one complaint.
+    record_refs = pre_refs | post_refs
+    multiple_refs = len(record_refs) > 1
+    # A ruling that covers other complaints too: only sentences that cite this complaint can give directive or
+    # percentage amounts. With no own number known, several complaint numbers in the record means there is no
+    # boundary, so the same rule applies. Ex-gratia from an uncited sentence is kept and flagged.
+    multi = bool(post_refs - {own}) if own else multiple_refs
     if multi:
-        post_found = [f for f in post_found if f.own_cited]
+        post_found = [f for f in post_found if f.own_cited or f.cls == "ex_gratia"]
         post_percents = [(v, c) for v, c in post_percents if c]
+    unlinked_ex_gratia = multiple_refs and any(f.cls == "ex_gratia" and not f.own_cited for f in post_found)
     percents = [v for v, _ in post_percents]
+    interest_directed = any(INTEREST_RE.search(post[a:b]) and AWARD_RE.search(post[a:b]) for a, b in sentence_spans(post))
     found = pre_found + post_found
     other_case = pre_other + post_other
 
@@ -298,9 +324,9 @@ def extract_award(row: dict) -> dict:
     paid, paid_st, _ = _resolve(values({"paid"}, ("pre",)))
     stated_dispute, dispute_st, _ = _resolve(values({"disputed"}, ("pre",)))
     awarded, awarded_st, _ = _resolve(values({"award"}, ("post",)))
-    ex_gratia, _, _ = _resolve(values({"ex_gratia"}))
+    ex_gratia, ex_st, _ = _resolve(values({"ex_gratia"}))
     offered, _, _ = _resolve(values({"offer"}))
-    settlement, _, _ = _resolve(values({"settle"}))
+    settlement, settle_st, _ = _resolve(values({"settle"}))
 
     review = []
 
@@ -318,12 +344,17 @@ def extract_award(row: dict) -> dict:
     elif dispute_st == "ambiguous":
         review.append("disputed_ambiguous")
 
-    # Awarded: the ruling's directive. A dismissed complaint with no directive is a genuine zero.
+    # Awarded: the ruling's directive. A dismissed complaint with no directive is "no monetary award": the amount stays
+    # blank. The inference is blocked when the record covers several complaints (dismissing one must not imply that
+    # another got nothing), when the ruling is multi-complaint, or when it gives an ex-gratia or settlement sum.
     awarded_out, awarded_source = None, ""
+    no_monetary_award = False
     if awarded_st == "found":
         awarded_out, awarded_source = awarded, "directive"
-    elif outcome == "DISMISSED" and post.strip() and awarded_st == "missing":
-        awarded_out, awarded_source = 0.0, "dismissed_no_directive"
+    elif (outcome == "DISMISSED" and post.strip() and awarded_st == "missing" and not multiple_refs and not multi
+          and ex_st == "missing" and settle_st == "missing"):
+        no_monetary_award = True
+        awarded_source = "dismissed_no_directive"
     if awarded_st == "ambiguous":
         review.append("awarded_ambiguous")
     percent = percents[0] if percents else None
@@ -333,6 +364,12 @@ def extract_award(row: dict) -> dict:
         review.append("allowed_without_amount")
     if multi:
         review.append("ruling_covers_other_complaints")
+    if multiple_refs:
+        review.append("multiple_complaint_refs")
+    if unlinked_ex_gratia:
+        review.append("ex_gratia_unlinked_to_complaint")
+    if interest_directed:
+        review.append("interest_directed_not_extracted")
     if awarded_out is None and other_case:
         review.append("other_complaint_refs_in_ruling")
     if claimed_st == "ambiguous":
@@ -349,13 +386,13 @@ def extract_award(row: dict) -> dict:
 
     # Status: ambiguous if a core amount is ambiguous; complete if awarded and disputed are both known.
     disputed_status = "found" if disputed is not None else dispute_st
-    awarded_status = "found" if awarded_out is not None else awarded_st
+    awarded_status = "found" if awarded_out is not None else ("no_award" if no_monetary_award else awarded_st)
     core = [claimed_st, disputed_status, awarded_status]
     if "ambiguous" in core:
         status = "ambiguous"
-    elif awarded_out is not None and disputed is not None:
+    elif awarded_status in ("found", "no_award") and disputed is not None:
         status = "complete"
-    elif "found" in core:
+    elif "found" in core or "no_award" in core:
         status = "partial"
     else:
         status = "missing"

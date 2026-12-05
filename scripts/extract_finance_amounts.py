@@ -1,14 +1,13 @@
 """
-Finance amounts: one row per award in data/finance/finance_amounts.csv (Finance Layer, Phase B).
 
+Finance amounts: one row per award in data/finance/finance_amounts_v1.1.csv (Finance Layer, Phase B).
 Usage (from the repo root):
     python3 scripts/extract_finance_amounts.py
 
 Reads data/awards_v4.csv (never modifies it) and writes:
-- data/finance/finance_amounts.csv: amounts per award, joined on text_sha1, with status, review flags and evidence.
-- reports/finance/amount_audit.md: counts only.
-- data/finance/amount_review_sample.csv: 100 random train and validation awards for a person to check by hand.
-  Test-group awards are not sampled.
+- data/finance/finance_amounts_v1.1.csv: amounts per award, joined on text_sha1, with status, review flags and evidence.
+- reports/finance/amount_audit_v1.1.md: counts only.
+- data/finance/amount_review_sample_v1.1.csv: 100 random train and validation awards for manual review.
 
 Refuses to overwrite any of these files. Prints counts only. The evidence and sample files contain short
 award-text windows, so they stay local (data/ is git-ignored).
@@ -24,9 +23,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from appealgraph.finance.amounts import EXTRACTOR_VERSION, extract_award  # noqa: E402
 
 AWARDS = Path("data/awards_v4.csv")
-OUT = Path("data/finance/finance_amounts.csv")
-REPORT = Path("reports/finance/amount_audit.md")
-SAMPLE = Path("data/finance/amount_review_sample.csv")
+OUT = Path("data/finance/finance_amounts_v1.1.csv")
+REPORT = Path("reports/finance/amount_audit_v1.1.md")
+SAMPLE = Path("data/finance/amount_review_sample_v1.1.csv")
 SAMPLE_N, SAMPLE_SEED = 100, 20261205
 AMOUNT_COLS = ["claimed_inr", "already_paid_inr", "disputed_inr", "awarded_inr", "insurer_offered_inr", "ex_gratia_inr",
                "settlement_inr"]
@@ -92,11 +91,18 @@ def audit_markdown(df, awards):
               "those phrases is not read.",
               "- A claimed or paid amount with two different values in the facts is left ambiguous, not chosen.",
               "- Recovery ratios above 1 and ruling amounts that exceed the disputed amount are flagged, not clipped.",
-              "- Precision is not yet measured. Run the hand check in `data/finance/amount_review_sample.csv` before using these "
-              "amounts for modelling.",
-              "- Rules were tuned on the six hand-investigated awards and on class-level counts across all groups. No hand "
-              "labels were used for tuning. One of the six (A00131) is a 2013 test-group award. Test-group amounts "
-              "have not been checked by hand."]
+              "- Value-presence precision was assessed in a separate 100-record manual review; "
+              "see `reports/finance/amount_audit_v1.2.md` for results and limitations.",
+              "- Rule development involved six manually investigated awards and "
+              "class-level counts across dataset groups. One manually "
+              "investigated award came from the 2013 test period. This represents "
+              "prior exposure to test-period information during development. "
+              "The test period is therefore not claimed to have been "
+              "completely untouched.",
+              "- The 100-record manual review sample is drawn only from the "
+              "training and validation groups. Test-group awards are not "
+              "included in that sample."]
+
     return "\n".join(lines) + "\n"
 
 

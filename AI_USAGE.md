@@ -5,6 +5,7 @@ What AI tools wrote or changed, how it was checked, and what went wrong. Newest 
 | Date | Component | Tool | Human review / checks | Bugs found |
 |---|---|---|---|---|
 | 2026-12-05 | `varies_within_groups` in `src/appealgraph/evaluate.py`; `scripts/final_test_run.py` switched to it (from Harsha's review) | Claude | Archit wrote 2 tests first (both failed before); 168 tests pass. Dry run on 2011-12 gives the same numbers as before; the real test run refuses to run again | The old check compared the number of distinct chances with the number of offices, which could mislead in odd cases |
+| 2026-12-05 | `src/appealgraph/finance/amounts.py` amounts-1.1; `scripts/extract_finance_amounts.py`; `scripts/review_finance_amounts.py`; `tests/test_amounts.py`; `docs/finance_amounts.md` | Claude | Harsha reviewed and adapted the AI-written regression tests. At the previous full-suite run: 230 passed; Ruff: all checks passed. Finance outputs regenerated and tracked with DVC. Completed the 100-record manual review: claimed precision 88.00% (22 Y, 3 N, 75 NA); awarded 100.00% (9 Y, 0 N, 91 NA); disputed 80.00% (8 Y, 2 N, 90 NA). All 100 reviewed awards fall within 2004–2012 (81 train, 19 validation). Rules frozen. Prior test-period exposure disclosed: A00131 and class-level counts across groups. | Dismissals are no monetary award, not zero; ex-gratia spacing, dotted complaint references and multi-complaint handling were addressed. Interest is not added to principal or percentage. Complaint segmentation remains unresolved. Manual-review precision measures value presence, not recall or full classification accuracy. |
 | 2026-12-05 | `scripts/final_test_run.py` and the one-time final test run (`docs/test_runs.md`) | Claude | Dry run on 2011-12 first (nothing logged), then one real run, logged; the script and log refuse a second run. Within-office AUROC 2013-14 0.547 [0.463, 0.628], 2016-17 0.572 [0.459, 0.689]; chances far too hopeful on 2013-14 (67% predicted vs 20% real) | One stray line left in the script by Claude was removed before the dry run |
 | 2026-12-05 | `scripts/leaky_text_upper_bound.py` (TF-IDF + logistic regression on the facts text, warning sign only) | Claude | Practice years only; refuses decision text, outcomes and amounts; split awards only. Within-office AUROC vs honest model: 2009-10 0.657 vs 0.605 (+0.05); 2011-12 0.667 vs 0.724 (-0.06); ranges overlap | None |
 | 2026-12-05 | `fit_calibrator` in `src/appealgraph/evaluate.py`; calibrator check in `scripts/phase3_checks.py` | Claude | Archit wrote 4 tests first (all failed before); 166 tests pass. Practice check (train 2004-08, calibrate 2009-10, check 2011-12): average chance 75% → 73% vs real 63%, Brier 0.238 → 0.235 | None in code. Finding: a calibrator fitted on older years cannot fix a later shift in which awards the books printed |
@@ -27,3 +28,31 @@ What AI tools wrote or changed, how it was checked, and what went wrong. Newest 
 | 2026-12-01 | `scripts/parse_synopses.py` v2 → v3 | Claude | Run on 3 real text caches; 15 outcome guesses spot-checked (13 right, 1 ambiguous, 1 correctly unknown); leakage scan of model inputs = 0 | v2 only handled one layout (lost ~2/3 of awards); dedupe collapsed all rows without a case no.; header lines attached to the wrong award |
 | 2026-12-01 | `scripts/probe_books.py` | Claude | Run by Archit; found 47 PDFs | Archive page turned out to redirect home, so dropdown harvesting found nothing |
 | 2026-12-01 | `scripts/download_books.py` (was `build_ombudsman_dataset.py`) | Claude | Run by Archit | Date regex took the last date on a line instead of the first; fixed before use |
+
+
+## Finance development disclosure
+
+The current Finance amount-extraction rules are frozen. Any future
+changes must be developed using 2004–2012 records only.
+
+Development involved six manually investigated awards and inspection
+of binary target class counts across dataset groups. One manually
+investigated award, A00131, belongs to the 2013 test period. This is
+disclosed as prior test-period exposure; the test period is not claimed
+to have been completely untouched.
+
+Binary target counts inspected (non-missing targets):
+
+| Group | Target 0 | Target 1 |
+|---|---:|---:|
+| Train | 1,192 | 1,557 |
+| Validation | 204 | 399 |
+| Test | 603 | 190 |
+| Shifted | 45 | 114 |
+| None | 54 | 85 |
+
+The 100-record manual review used 81 training and 19 validation records;
+all 100 matched awards fall within 2004–2012. Any future test-year
+accuracy reporting must disclose the exposure and exclude A00131.
+The exposed award ID is retained in the local, Git-ignored file
+`data/finance/exposed_test_awards.txt`.

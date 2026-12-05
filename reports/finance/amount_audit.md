@@ -1,4 +1,11 @@
 # Amount extraction audit (counts only)
+> **Historical report — amounts-1.0 (superseded)**
+>
+> This report contains historical results from extractor version `amounts-1.0`. It is retained for audit history and must not be used as the current Finance Layer output.
+>
+> Version `amounts-1.0` incorrectly recorded some dismissed complaints without a monetary directive as `awarded_inr = 0`. Version `amounts-1.1` corrects this by representing these cases separately as `dismissed_no_directive`, with a blank awarded amount.
+>
+> The historical count of 716 directive amounts and 1,979 dismissed cases without a directive must be interpreted separately. The 1,979 cases are not monetary awards and must never be counted as zero-valued awards.
 
 Extractor `amounts-1.0` on `data/awards_v4.csv` (md5 `4168b5b95f0c8a62d7c21c886ccf120c`), 4764 awards.
 No award text is in this report. Evidence and candidate values live in the local CSV.
@@ -57,5 +64,5 @@ No award text is in this report. Evidence and candidate values live in the local
 - The rules pick out ruling wording such as 'directed to pay', 'payment of', 'made payment of'. Wording outside those phrases is not read.
 - A claimed or paid amount with two different values in the facts is left ambiguous, not chosen.
 - Recovery ratios above 1 and ruling amounts that exceed the disputed amount are flagged, not clipped.
-- Precision is not yet measured. Run the hand check in `data/finance/amount_review_sample.csv` before using these amounts for modelling.
-- Rules were tuned on the six hand-investigated awards and on class-level counts across all groups. No hand labels were used for tuning. One of the six (A00131) is a 2013 test-group award. Test-group amounts have not been checked by hand.
+- Precision was not measured for this historical amounts-1.0 output. The later v1.2 manual review is documented in `reports/finance/amount_audit_v1.2.md`.
+- Rule development involved six manually investigated awards and class-level counts across dataset groups. One manually investigated award came from the 2013 test period. This represents prior exposure to test-period information during development. The test period is therefore not claimed to have been completely untouched.
