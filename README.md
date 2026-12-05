@@ -59,7 +59,7 @@ ruff check .
 | 2 | Labels and leakage audit | Done: dataset v2, [`docs/labelling_guide.md`](docs/labelling_guide.md) |
 | 3 | Classical baselines (incl. conservative-model comparison) | Done: [`docs/model_card.md`](docs/model_card.md) |
 | 4 | Knowledge graph and retrieval | Done: [`docs/search_card.md`](docs/search_card.md), [`docs/rules_sources.md`](docs/rules_sources.md) |
-| 5 | Agents and MCP tools | Next: one well-tested assistant with tools |
+| 5 | Agents and MCP tools | Done: one assistant with tools, [`docs/assistant_card.md`](docs/assistant_card.md) (money tool after Phase 6) |
 | 6 | Finance layer | Started (Harsha) |
 | 7 | Productionise (containers, CI eval gate, tracing, local LLM) | |
 | 8 | Drift study and handover | |

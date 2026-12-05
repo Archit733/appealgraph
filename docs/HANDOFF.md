@@ -51,7 +51,7 @@ Context for any AI coding agent (or new teammate) picking up AppealGraph. Writte
 | 2 | Labels and leakage audit | Done (PR #1 merged): dataset v2 (`data/awards_v4.csv`), `docs/datasheet.md`, `docs/labelling_guide.md` |
 | 3 | Classical baselines + conservative-model comparison | Done: see `docs/model_card.md` and `docs/test_runs.md` (PR #2) |
 | 4 | Knowledge graph and retrieval | Done (PR #4 merged): `docs/search_card.md`, `docs/rules_sources.md` |
-| 5 | Agents and MCP tools | **Next:** one well-tested assistant with tools (team decision: not three agents) |
+| 5 | Agents and MCP tools | Done (PR #5): one assistant with tools, `docs/assistant_card.md`; money tool waits for Phase 6 |
 | 6 | Finance layer (Harsha) | Started |
 | 7 | Productionise (Docker Compose, CI eval gate, tracing, local LLM, injection suite) | |
 | 8 | Drift study and handover | |
