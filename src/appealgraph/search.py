@@ -9,6 +9,8 @@ Rules (pinned by tests/test_human_search.py, written by Archit first):
   weights are learned from the earlier awards only, so nothing from the future leaks in.
 - meaning_search: like keyword_search, but ranks by closeness in meaning (cosine similarity of numbers from an
   embedding model, passed in as `embed`). Only earlier awards' facts are ever sent to the model.
+- hybrid_search: runs keyword and meaning search and merges the two lists (reciprocal rank fusion): each list gives an
+  award 1 / (60 + its place), and the two are added. High in both comes first; found by only one still gets in.
 - ollama_embedder: an `embed` function for a model on this laptop only. A non-local host or a cloud model is refused,
   because award text must never leave the laptop.
 - clause_wording: the wording of a clause for one insurer on one date, or None if no version was in force then.
@@ -74,6 +76,20 @@ def meaning_search(query, awards, cutoff, embed, k=5, text_column=FACTS):
     order = sorted(range(len(scores)), key=lambda i: -scores[i])
     ids = pool["award_id"].tolist()
     return [ids[i] for i in order][:k]
+
+
+RRF_K = 60
+
+
+def hybrid_search(query, awards, cutoff, embed, k=5, text_column=FACTS):
+    if text_column != FACTS:
+        raise ValueError(f"search reads only the facts part ({FACTS}), never the decision part; got {text_column!r}")
+    depth = len(awards)
+    points = {}
+    for ranked in (keyword_search(query, awards, cutoff, k=depth), meaning_search(query, awards, cutoff, embed, k=depth)):
+        for place, award_id in enumerate(ranked, start=1):
+            points[award_id] = points.get(award_id, 0.0) + 1.0 / (RRF_K + place)
+    return sorted(points, key=lambda a: -points[a])[:k]
 
 
 def _is_local(host):

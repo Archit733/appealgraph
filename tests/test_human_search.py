@@ -241,3 +241,88 @@ def test_ollama_embedder_refuses_non_local_host_and_cloud_model():
         s.ollama_embedder("nomic-embed-text", "http://example.com:11434")
     with pytest.raises(ValueError):
         s.ollama_embedder("gpt-oss:20b-cloud", "http://127.0.0.1:11434")
+
+# F. Hybrid search: merge keyword and meaning rankings
+
+
+def hybrid_embed(texts):
+    table = {
+        "diabetes pre-existing": [1, 0],
+        "diabetes pre-existing claim": [0.9, 0.1],
+        "heart surgery": [0.95, 0.05],
+        "diabetes": [0, 1],
+        "cataract waiting": [0, 1],
+    }
+    return [table[text] for text in texts]
+
+
+def test_hybrid_search_excludes_future_awards():
+    awards = _awards(
+        ("E", "2007-01-01", 2007, "diabetes pre-existing claim"),
+        ("F", "2010-01-01", 2010, "diabetes pre-existing claim"),
+    )
+
+    result = s.hybrid_search(
+        "diabetes pre-existing", awards, "2009-01-01", embed=hybrid_embed
+    )
+
+    assert "E" in result
+    assert "F" not in result
+
+
+def test_hybrid_search_ranks_award_found_high_by_both_methods_first():
+    awards = _awards(
+        ("G", "2006-01-01", 2006, "diabetes pre-existing claim"),
+        ("H", "2006-02-01", 2006, "cataract waiting"),
+    )
+
+    result = s.hybrid_search(
+        "diabetes pre-existing", awards, "2009-01-01", embed=hybrid_embed
+    )
+
+    assert result[0] == "G"
+
+
+def test_hybrid_search_includes_awards_found_by_either_method():
+    awards = _awards(
+        ("M", "2006-01-01", 2006, "heart surgery"),
+        ("K", "2006-02-01", 2006, "diabetes"),
+    )
+
+    result = s.hybrid_search(
+        "diabetes pre-existing", awards, "2009-01-01", embed=hybrid_embed
+    )
+
+    assert "M" in result
+    assert "K" in result
+
+
+def test_hybrid_search_rejects_decision_text_column():
+    awards = _awards(
+        ("A", "2006-01-01", 2006, "diabetes pre-existing claim"),
+    )
+    awards["post_decision_text"] = "cataract waiting"
+
+    with pytest.raises(ValueError, match="decision"):
+        s.hybrid_search(
+            "diabetes pre-existing",
+            awards,
+            "2009-01-01",
+            embed=hybrid_embed,
+            text_column="post_decision_text",
+        )
+
+
+def test_hybrid_search_respects_k_limit():
+    awards = _awards(
+        ("A", "2006-01-01", 2006, "diabetes pre-existing claim"),
+        ("B", "2006-02-01", 2006, "heart surgery"),
+        ("C", "2006-03-01", 2006, "diabetes"),
+    )
+
+    result = s.hybrid_search(
+        "diabetes pre-existing", awards, "2009-01-01", embed=hybrid_embed, k=2
+    )
+
+    assert len(result) == 2
+

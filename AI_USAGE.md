@@ -4,6 +4,7 @@ What AI tools wrote or changed, how it was checked, and what went wrong. Newest 
 
 | Date | Component | Tool | Human review / checks | Bugs found |
 |---|---|---|---|---|
+| 2026-12-05 | `hybrid_search` in `src/appealgraph/search.py` (keyword + meaning, reciprocal rank fusion) | Claude | Archit wrote 5 tests first (all failed before); 203 tests pass | None |
 | 2026-12-05 | `meaning_search`, `ollama_embedder` in `src/appealgraph/search.py`; `scripts/embed_facts.py` (local nomic-embed-text, 2004-12 facts only) | Claude | Archit wrote 6 tests first (all failed before), including one that future text is never sent to the model and one that non-local hosts and cloud models are refused; 198 tests pass | None |
 | 2026-12-05 | `src/appealgraph/search.py` (earlier awards only, keyword search on facts, clause wording by date) | Claude | Archit wrote 11 tests first (none could run before); 192 tests pass. Real-data try on 83 2011-12 awards (2004-12 only loaded): top 5 has an earlier award citing the Ombudsman's clause 39% vs 22% for 5 random earlier awards; same reason 21% vs 11% | None |
 | 2026-12-05 | `quote_in_text` in `src/appealgraph/clauses.py`; `scripts/find_clause_quotes.py` (local qwen3.5:9b, 2004-12 facts only) | Claude | Archit wrote 3 tests first (all failed before); 181 tests pass. Every model quote is kept only if found word for word in the award (5+ words) | None yet; run in progress |
