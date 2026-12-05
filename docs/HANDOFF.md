@@ -51,10 +51,10 @@ Context for any AI coding agent (or new teammate) picking up AppealGraph. Writte
 | 2 | Labels and leakage audit | Done (PR #1 merged): dataset v2 (`data/awards_v4.csv`), `docs/datasheet.md`, `docs/labelling_guide.md` |
 | 3 | Classical baselines + conservative-model comparison | Done: see `docs/model_card.md` and `docs/test_runs.md` (PR #2) |
 | 4 | Knowledge graph and retrieval | Done (PR #4 merged): `docs/search_card.md`, `docs/rules_sources.md` |
-| 5 | Agents and MCP tools | Done (PR #5): one assistant with tools, `docs/assistant_card.md`; money tool waits for Phase 6 |
-| 6 | Finance layer (Harsha) | Done: amounts (PR #3 merged, `docs/finance_amounts.md`) and the assistant's money tool (`src/appealgraph/money.py`, `docs/assistant_card.md`) |
-| 7 | Productionise (Docker Compose, CI eval gate, tracing, local LLM, injection suite) | Done (branch phase7-production): `docs/operations_card.md`, `docs/release_guide.md` |
-| 8 | Drift study and handover | Built, waiting for checks: `docs/final_report.md`, `docs/drift_study.md`, `scripts/demo.py`, slides |
+| 5 | Agents and MCP tools | Done (PR #5): one assistant with tools, `docs/assistant_card.md`; money tool added in Phase 6 |
+| 6 | Finance layer (Harsha) | Done: amounts v1.2 (PR #3, `docs/finance_amounts.md`) and the assistant's money tool (PR #6, `src/appealgraph/money.py`) |
+| 7 | Productionise (Docker Compose, CI eval gate, tracing, local LLM, injection suite) | Done (PR #6): `docs/operations_card.md`, `docs/release_guide.md` |
+| 8 | Drift study and handover | Done (PR #6): `docs/final_report.md`, `docs/drift_study.md`, `scripts/demo.py`; slides on claude.ai |
 
 ## Decisions made during Phase 2 (3–5 Dec 2026)
 
