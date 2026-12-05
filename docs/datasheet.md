@@ -35,7 +35,7 @@ Each label is picked from the first source that has an answer: shared final answ
 - `split_ok`: Y or N where a person checked whether the facts part hides the ruling.
 - `target`: 1 = win (allowed or partly allowed), 0 = loss (dismissed), blank = not used for outcome training.
 - `group`: train 2004–10, val 2011–12, test 2013–14, shifted 2016–17, none.
-- `text_ok`: the award may feed a text model: split at a heading, outcome not from the AI, and a person marked the split Y. **26 awards** (train 12, val 9, test 3, shifted 2). A heading split alone is not safe: hand checks found the ruling leaking in 9 of 35 heading-split awards.
+- `text_ok`: the award may feed a text model: split at a heading, outcome not from the AI, a person marked the split Y, and no ruling words in the facts. **25 awards** (train 12, val 8, test 3, shifted 2). A heading split alone is not safe: hand checks found the ruling leaking in 9 of 35 heading-split awards.
 - `year_estimated`: True when the award has a year but no award date, so the year was worked out rather than read. 162 awards.
 
 ### Wins and losses by group

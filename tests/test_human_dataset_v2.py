@@ -439,3 +439,46 @@ def test_duplicate_award_text_sha1_raises_error():
     with pytest.raises(ValueError):
         build(awards)
 
+
+
+# Pull request #1 follow-up: label schema and facts-text ruling-word checks.
+
+def test_label_columns_accept_complete_required_schema():
+    table = pd.DataFrame(columns=["text_sha1", "outcome_true", "reason_true", "split_ok"])
+    p.check_label_columns(table, "hand_labels")
+
+
+def test_label_columns_reject_missing_split_ok():
+    table = pd.DataFrame(columns=["text_sha1", "outcome_true", "reason_true"])
+    with pytest.raises(ValueError, match="missing column"):
+        p.check_label_columns(table, "hand_labels")
+
+
+def test_label_columns_reject_split_ok_with_space_in_name():
+    table = pd.DataFrame(columns=["text_sha1", "outcome_true", "reason_true", "split ok"])
+    with pytest.raises(ValueError, match="missing column"):
+        p.check_label_columns(table, "hand_labels")
+
+
+def test_text_ok_is_true_when_facts_contain_no_ruling_words():
+    awards = _awards(("A", 2008, "header", "DISMISSED", "PED"))
+    awards["pre_decision_text"] = "The claim was rejected under clause 4.1."
+    hand = _hand(("A", "Archit", "DISMISSED", "PED", "Y"))
+    result = build(awards, hand=hand).iloc[0]
+    assert bool(result["text_ok"]) is True
+
+
+def test_text_ok_is_false_when_facts_say_complaint_is_dismissed():
+    awards = _awards(("A", 2008, "header", "DISMISSED", "PED"))
+    awards["pre_decision_text"] = "The complaint is dismissed."
+    hand = _hand(("A", "Archit", "DISMISSED", "PED", "Y"))
+    result = build(awards, hand=hand).iloc[0]
+    assert bool(result["text_ok"]) is False
+
+
+def test_text_ok_is_false_when_facts_contain_direction_to_pay():
+    awards = _awards(("A", 2008, "header", "DISMISSED", "PED"))
+    awards["pre_decision_text"] = "The insurer is directed to pay the claim."
+    hand = _hand(("A", "Archit", "DISMISSED", "PED", "Y"))
+    result = build(awards, hand=hand).iloc[0]
+    assert bool(result["text_ok"]) is False

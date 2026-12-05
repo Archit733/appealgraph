@@ -13,7 +13,9 @@ Rules (pinned by tests/test_human_dataset_v2.py, written by Archit first):
 - Any label outside the agreed codes, or any label whose text_sha1 matches no award, stops the build.
 - split_ok: a final answer wins; otherwise any person's N makes it N.
 - target: ALLOWED / PARTLY_ALLOWED -> 1, DISMISSED -> 0, anything else -> blank (not used for outcome training).
-- text_ok: split at a heading, outcome not from the AI, and a person marked split_ok = Y. Only these awards may feed text models.
+- text_ok: split at a heading, outcome not from the AI, a person marked split_ok = Y, and no ruling words in the facts
+  (leakage_checks.verdict_hits). Only these awards may feed text models.
+- Every label file must have text_sha1, outcome_true, reason_true and split_ok; a missing or misnamed column stops the build.
 - year_estimated: the award has a year but no award date, so the year was worked out, not read.
 Prints counts only, never award text.
 """
@@ -38,6 +40,16 @@ _spec = importlib.util.spec_from_file_location("leakage_checks", HERE / "leakage
 _lc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_lc)
 group_of_year = _lc.group_of_year
+
+
+LABEL_COLUMNS = ("text_sha1", "outcome_true", "reason_true", "split_ok")
+
+
+def check_label_columns(table, name):
+    """Stop if a label file lacks a required column (for example 'split ok' typed with a space)."""
+    missing = [c for c in LABEL_COLUMNS if c not in table.columns]
+    if missing:
+        raise ValueError(f"{name}: missing column(s) {missing}; found {list(table.columns)}")
 
 
 def _clean(table, columns, allowed, where):
@@ -71,6 +83,9 @@ def build_dataset_v2(awards, hand_labels, ai_labels, final_labels=None):
     if awards["text_sha1"].duplicated().any():
         raise ValueError("awards must have one row per text_sha1")
     fields = ["outcome_true", "reason_true", "split_ok"]
+    check_label_columns(hand_labels, "hand labels")
+    if final_labels is not None:
+        check_label_columns(final_labels, "final labels")
     hand = _clean(hand_labels, fields, [OUTCOMES, REASONS, SPLIT], "hand labels")
     ai = _clean(ai_labels, ["outcome_ai", "reason_ai"], [OUTCOMES, REASONS], "AI labels")
     final = _clean(final_labels if final_labels is not None else pd.DataFrame(columns=["text_sha1", *fields]),
@@ -115,8 +130,10 @@ def build_dataset_v2(awards, hand_labels, ai_labels, final_labels=None):
     year = out["period_year"].fillna("").astype(str).str.strip()
     date = out["award_date"].fillna("").astype(str).str.strip() if "award_date" in out else pd.Series("", index=out.index)
     out["year_estimated"] = year.ne("") & date.eq("")
+    no_ruling_words = (~out["pre_decision_text"].fillna("").astype(str).map(lambda t: bool(_lc.verdict_hits(t)))
+                       if "pre_decision_text" in out else pd.Series(True, index=out.index))
     out["text_ok"] = (out["split_method"].astype(str).str.startswith("header")
-                      & out["outcome_source"].ne("ai") & out["split_ok"].eq("Y"))
+                      & out["outcome_source"].ne("ai") & out["split_ok"].eq("Y") & no_ruling_words)
     return out
 
 
@@ -132,8 +149,7 @@ def load_hand_labels():
     parts = []
     for name, person in files.items():
         d = _read(AUDIT / name)
-        if "split_ok" not in d:
-            d["split_ok"] = ""
+        check_label_columns(d, name)
         parts.append(d[["text_sha1", "outcome_true", "reason_true", "split_ok"]].assign(annotator=person, file=name))
     return pd.concat(parts, ignore_index=True)
 
