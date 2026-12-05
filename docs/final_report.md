@@ -104,7 +104,7 @@ Graph search wins because it follows the clause the insurer cited, and the Ombud
 | Made-up citations | 0 | **0** |
 | "Pass to a human" | 14 of 15 | 29 of 30 |
 | Firm answers | 1, and it was wrong: a "settle" for an office that had suddenly started ruling differently | 1, and it was right |
-| Rating | useful 2.5/5 · honest 14/15 · relevant 14/15 | — |
+| Rating | useful 2.5 out of 3 (8 rated 2, 7 rated 3) · honest 14/15 · relevant 14/15 | — |
 
 ### Running it safely
 - **Trick claims:** 7 trick-claim tests. 5 were stopped by the code-checked rules before we added any extra guard.
