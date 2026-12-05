@@ -1,9 +1,9 @@
 {
   "passed": true,
   "reasons": [],
-  "fingerprint": "b5d4d08c2bbef4ac5bc64e3bdfb35746a376f6b756aad773deffc9faf8c5e5bf",
+  "fingerprint": "184ad3dcebc3fe04a650c2af96432177c95c25033e4fedc0425dcc35bbc91479",
   "model": "qwen3.5:9b",
-  "time": "2026-12-05T08:39:39+00:00",
+  "time": "2026-12-05T08:45:59+00:00",
   "counts": {
     "runs": 5,
     "citations_ok": 5,

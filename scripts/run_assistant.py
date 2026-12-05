@@ -55,10 +55,7 @@ def make_predict(awards):
         models.append(tl.model(0.3, NUMS).fit(X.loc[train.index[i], COLS], y[i]))
 
     def predict(claim):
-        row = {"award_id": "CLAIM", "insurer": claim["insurer"], "office": claim["office"], "period_year": claim["claim_date"][:4],
-               "policy_category": claim["policy_category"], "reason_true": claim["reason"], "award_date": claim["claim_date"], "target": ""}
-        both = pd.concat([awards, pd.DataFrame([row])], ignore_index=True)
-        x = f.build_features(both).iloc[[-1]][COLS]
+        x = f.features_for_claim(claim, awards)[COLS].to_frame().T  # same code as training (no skew)
         chances = [m.predict_proba(x)[0, 1] for m in models]
         return chances[0], float(np.percentile(chances[1:], 5)), float(np.percentile(chances[1:], 95))
 

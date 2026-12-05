@@ -6,6 +6,7 @@ Rules (pinned by tests/test_human_phase3.py, written by Archit first):
 - build_features: exactly the ALLOWED columns, in that order; blank categories become "UNKNOWN".
 - insurer_past_win_rate: (wins + 1) / (decided + 2) over the same insurer's strictly earlier wins and losses.
   An award with no date is counted only from the following year, and itself sees only earlier years.
+- features_for_claim: a new claim's inputs, built by the same code as training (pinned by tests/test_human_monitor.py).
 - split_train_by_year: early / late training rows, for a practice exam inside 2004-10. Refuses non-train rows.
 - rows_for: one year group with a win/loss target. Validation and test leave out guessed years.
   Test groups are locked unless allow_test=True.
@@ -74,6 +75,16 @@ def build_features(awards):
             out[col] = awards[col].fillna("").astype(str).str.strip().replace("", "UNKNOWN")
     check_allowed(out.columns)
     return out
+
+
+def features_for_claim(claim, awards):
+    """The model inputs for a new claim, built exactly as for training (no training-serving skew): the claim is added
+    as one more row and goes through build_features, so its insurer past win rate uses only earlier awards."""
+    row = {"award_id": "CLAIM", "insurer": claim.get("insurer", ""), "office": claim.get("office", ""),
+           "period_year": int(str(claim["claim_date"])[:4]), "policy_category": claim.get("policy_category", ""),
+           "reason_true": claim.get("reason", ""), "award_date": claim["claim_date"], "target": ""}
+    both = pd.concat([awards, pd.DataFrame([row])], ignore_index=True)
+    return build_features(both).iloc[-1]
 
 
 def split_train_by_year(rows, last_early_year):
