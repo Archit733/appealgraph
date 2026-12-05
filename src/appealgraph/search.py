@@ -11,6 +11,9 @@ Rules (pinned by tests/test_human_search.py, written by Archit first):
   embedding model, passed in as `embed`). Only earlier awards' facts are ever sent to the model.
 - hybrid_search: runs keyword and meaning search and merges the two lists (reciprocal rank fusion): each list gives an
   award 1 / (60 + its place), and the two are added. High in both comes first; found by only one still gets in.
+- graph_search: ranks earlier awards by links shared with the query, not by text: same clause cited by the insurer
+  (clauses_in_facts) 3 points, same reason 2, same insurer 1, same office 1. Most points first, then the more recent.
+  Awards with 0 points are left out. Blank or UNKNOWN values never match. clauses_in_decision is never used.
 - ollama_embedder: an `embed` function for a model on this laptop only. A non-local host or a cloud model is refused,
   because award text must never leave the laptop.
 - clause_wording: the wording of a clause for one insurer on one date, or None if no version was in force then.
@@ -90,6 +93,34 @@ def hybrid_search(query, awards, cutoff, embed, k=5, text_column=FACTS):
         for place, award_id in enumerate(ranked, start=1):
             points[award_id] = points.get(award_id, 0.0) + 1.0 / (RRF_K + place)
     return sorted(points, key=lambda a: -points[a])[:k]
+
+
+LINK_POINTS = {"clauses_in_facts": 3, "reason_true": 2, "insurer": 1, "office": 1}
+NO_VALUE = {"", "UNKNOWN", "NONE", "NAN"}
+
+
+def _values(value, column):
+    parts = str(value or "").split(";") if column == "clauses_in_facts" else [str(value or "")]
+    return {p.strip().upper() for p in parts} - NO_VALUE
+
+
+def graph_search(query, awards, cutoff, k=5):
+    if "clauses_in_decision" in query:
+        raise ValueError("graph search never uses the Ombudsman's decision clauses")
+    pool = earlier_awards(awards, cutoff)
+    if pool.empty:
+        return []
+    wanted = {col: _values(query.get(col, ""), col) for col in LINK_POINTS}
+    points = pd.Series(0, index=pool.index)
+    for col, worth in LINK_POINTS.items():
+        if wanted[col]:
+            points += pool[col].map(lambda v, w=wanted[col], c=col: worth if _values(v, c) & w else 0)
+    date = pd.to_datetime(pool["award_date"].fillna("").astype(str).str.strip(), errors="coerce", format="%Y-%m-%d")
+    year = pd.to_numeric(pool["period_year"], errors="coerce")
+    when = date.fillna(pd.to_datetime(year.astype("Int64").astype(str) + "-12-31", errors="coerce"))
+    ranked = pd.DataFrame({"id": pool["award_id"], "points": points, "when": when})
+    ranked = ranked[ranked["points"] > 0].sort_values(["points", "when"], ascending=[False, False], kind="stable")
+    return ranked["id"].head(k).tolist()
 
 
 def _is_local(host):

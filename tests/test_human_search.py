@@ -326,3 +326,133 @@ def test_hybrid_search_respects_k_limit():
 
     assert len(result) == 2
 
+
+# G. Graph search: rank earlier cases by shared links, not text
+
+def _graph_awards(*rows):
+    """Build graph-search fixtures.
+
+    Each row is:
+    (award_id, award_date, insurer, office, reason_true,
+     clauses_in_facts, clauses_in_decision)
+    """
+    return pd.DataFrame(
+        [
+            {
+                "award_id": award_id,
+                "award_date": award_date,
+                "period_year": int(award_date[:4]),
+                "insurer": insurer,
+                "office": office,
+                "reason_true": reason,
+                "clauses_in_facts": clauses_facts,
+                "clauses_in_decision": clauses_decision,
+            }
+            for (
+                award_id,
+                award_date,
+                insurer,
+                office,
+                reason,
+                clauses_facts,
+                clauses_decision,
+            ) in rows
+        ]
+    )
+
+
+GRAPH_QUERY = {
+    "insurer": "NEW INDIA",
+    "office": "MUMBAI",
+    "reason_true": "PED",
+    "clauses_in_facts": "4.1",
+}
+
+
+def test_graph_search_excludes_awards_on_or_after_cutoff():
+    awards = _graph_awards(
+        ("E", "2007-01-01", "NEW INDIA", "MUMBAI", "PED", "4.1", ""),
+        ("F", "2010-01-01", "NEW INDIA", "MUMBAI", "PED", "4.1", ""),
+    )
+    result = s.graph_search(GRAPH_QUERY, awards, "2009-01-01")
+    assert "E" in result
+    assert "F" not in result
+
+
+def test_graph_search_clause_match_outweighs_insurer_match():
+    awards = _graph_awards(
+        ("A", "2006-01-01", "ORIENTAL", "DELHI", "WAIT", "4.1", ""),
+        ("B", "2006-02-01", "NEW INDIA", "DELHI", "WAIT", "", ""),
+    )
+    result = s.graph_search(GRAPH_QUERY, awards, "2009-01-01")
+    assert result[0] == "A"
+
+
+def test_graph_search_more_shared_links_get_higher_rank():
+    awards = _graph_awards(
+        ("C", "2006-01-01", "ORIENTAL", "DELHI", "PED", "4.1", ""),
+        ("D", "2006-02-01", "ORIENTAL", "DELHI", "WAIT", "4.1", ""),
+    )
+    result = s.graph_search(GRAPH_QUERY, awards, "2009-01-01")
+    assert result[0] == "C"
+
+
+def test_graph_search_omits_awards_with_no_shared_links():
+    awards = _graph_awards(
+        ("G", "2006-01-01", "ORIENTAL", "DELHI", "WAIT", "4.3", ""),
+    )
+    result = s.graph_search(GRAPH_QUERY, awards, "2009-01-01")
+    assert "G" not in result
+
+
+def test_graph_search_never_uses_ombudsman_decision_clause():
+    awards = _graph_awards(
+        ("X", "2006-01-01", "ORIENTAL", "DELHI", "WAIT", "", "4.1"),
+    )
+    result = s.graph_search(GRAPH_QUERY, awards, "2009-01-01")
+    assert "X" not in result
+
+
+def test_graph_search_matches_any_clause_in_query_list():
+    query = {
+        **GRAPH_QUERY,
+        "clauses_in_facts": "4.1;4.3",
+    }
+    awards = _graph_awards(
+        ("E2", "2006-01-01", "ORIENTAL", "DELHI", "WAIT", "4.3", ""),
+    )
+    result = s.graph_search(query, awards, "2009-01-01")
+    assert "E2" in result
+
+
+def test_graph_search_breaks_equal_score_ties_by_recency():
+    awards = _graph_awards(
+        ("P", "2006-01-01", "ORIENTAL", "DELHI", "WAIT", "4.1", ""),
+        ("Q", "2007-01-01", "ORIENTAL", "DELHI", "WAIT", "4.1", ""),
+    )
+    result = s.graph_search(GRAPH_QUERY, awards, "2009-01-01")
+    assert result[0] == "Q"
+
+
+def test_graph_search_does_not_count_blank_values_as_shared_links():
+    query = {
+        "insurer": "NEW INDIA",
+        "office": "MUMBAI",
+        "reason_true": "",
+        "clauses_in_facts": "4.1",
+    }
+    awards = _graph_awards(
+        ("R", "2006-01-01", "ORIENTAL", "DELHI", "", "", ""),
+    )
+    result = s.graph_search(query, awards, "2009-01-01")
+    assert "R" not in result
+
+
+def test_graph_search_respects_k_limit():
+    awards = _graph_awards(
+        ("A", "2006-01-01", "ORIENTAL", "DELHI", "WAIT", "4.1", ""),
+        ("B", "2006-02-01", "ORIENTAL", "DELHI", "WAIT", "4.1", ""),
+        ("C", "2006-03-01", "ORIENTAL", "DELHI", "WAIT", "4.1", ""),
+    )
+    result = s.graph_search(GRAPH_QUERY, awards, "2009-01-01", k=2)
+    assert len(result) == 2
