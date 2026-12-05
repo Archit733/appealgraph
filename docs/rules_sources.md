@@ -48,6 +48,7 @@ To get them: download from the links above into `data/reference/policy_wordings/
 | 4.1 | Pre-existing disease excluded | How long: for example 48 months (New India 2012), 4 years (Oriental 2013–14) |
 | 4.2 | Illness in the first 30 days excluded | Accidents are usually not excluded |
 | 4.3 | Named illnesses excluded in the first year(s) (cataract, hernia, piles and others) | The list and the waiting period |
-| 4.8, 4.10 | Hospital stay for tests only, or not needed | |
+| 4.8 | Convalescence, general debility, rest cure, congenital external disease and similar excluded (Oriental 2013–16 wording; the handoff grouped it with hospitalisation) | |
+| 4.10 | Hospital stay mainly for tests or evaluation (diagnostic only) excluded | |
 | 5.3, 5.4 | Late notice, or late claim papers (old standard Mediclaim) | **The numbers change:** in Oriental's 2013–14 wording, 5.3 is the free-look period, 5.4 premium payment, and notice / claim papers are 5.5 / 5.6 |
 | 2.x | Definitions | **The numbers change between versions:** for example 2.3 is the hospitalisation period in Oriental 2013–14 but "any one illness" in 2015–16 |
