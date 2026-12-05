@@ -4,7 +4,8 @@ data/**
 !data/**/
 !data/README.md
 # DVC receipt files (hashes and sizes only, no data)
-!data/*.dvc
+!data/**/*.dvc
+
 # never commit data copies or download junk, wherever they land
 *.csv
 *.tsv

@@ -1,0 +1,5 @@
+outs:
+- md5: ce601279ea46c5dc2d62aad470934b34
+  size: 2919503
+  hash: md5
+  path: finance_amounts.csv
