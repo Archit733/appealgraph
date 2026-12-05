@@ -55,6 +55,7 @@ Given a rejected health-insurance claim, the model gives a chance that the patie
 3. **Old rules.** The awards are from 2004–17. Regulations and the Ombudsman Rules have changed since.
 4. **Labels.** Win-or-lose labels are about 91% right (parser and local AI); reasons are rough.
 5. **Only disputes that reached the Ombudsman.** Claims settled earlier are not in the data.
+6. **The 95% ranges are probably too narrow.** They resample single awards, but awards from the same office are related (same Ombudsman, same book). An office-grouped ("cluster") bootstrap would give wider ranges, but with only 5–8 offices per exam it would be unstable. We did not recompute the test results with a new method after seeing them, to keep the test-once rule. Wider ranges would not change the conclusion, because the test ranges already include 0.5. From Phase 4 on, the range method is chosen before looking at results. (Raised in Harsha's review.)
 
 ## How to use it (and how not to)
 
