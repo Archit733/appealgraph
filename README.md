@@ -58,7 +58,7 @@ ruff check .
 | 1 | Data acquisition and parsing | Done (parser v3.2) |
 | 2 | Labels and leakage audit | Done: dataset v2, [`docs/labelling_guide.md`](docs/labelling_guide.md) |
 | 3 | Classical baselines (incl. conservative-model comparison) | Done: [`docs/model_card.md`](docs/model_card.md) |
-| 4 | Knowledge graph and retrieval | |
+| 4 | Knowledge graph and retrieval | Search done: [`docs/search_card.md`](docs/search_card.md); clause table in progress |
 | 5 | Agents and MCP tools | |
 | 6 | Finance layer | Started (Harsha) |
 | 7 | Productionise (containers, CI eval gate, tracing, local LLM) | |
