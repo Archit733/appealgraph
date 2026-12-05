@@ -1,0 +1,5 @@
+outs:
+- md5: cce7edb81234fcee95c3525805205f6e
+  size: 10995469
+  hash: md5
+  path: awards_v3.csv

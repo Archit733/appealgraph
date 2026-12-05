@@ -46,17 +46,25 @@ Context for any AI coding agent (or new teammate) picking up AppealGraph. Writte
 
 | # | Phase | Status |
 |---|---|---|
-| 0 | Setup (repo, CI, rules, DVC) | Repo + CI done; **DVC not yet set up** |
-| 1 | Data acquisition and parsing | Done (v1); re-run v3.1 for v2 |
-| 2 | Labels and leakage audit | **Next** |
-| 3 | Classical baselines + conservative-model comparison | |
+| 0 | Setup (repo, CI, rules, DVC) | Done; DVC store is a private Google Drive folder |
+| 1 | Data acquisition and parsing | Done (parser v3.2) |
+| 2 | Labels and leakage audit | Nearly done: dataset v2 (`data/awards_v4.csv`) built; see `docs/datasheet.md`. Left: labelling guide, merge PR #1 |
+| 3 | Classical baselines + conservative-model comparison | **Next** |
 | 4 | Knowledge graph and retrieval | |
 | 5 | Agents and MCP tools | |
-| 6 | Finance layer (Harsha) | Can start now in parallel |
+| 6 | Finance layer (Harsha) | Started |
 | 7 | Productionise (Docker Compose, CI eval gate, tracing, local LLM, injection suite) | |
 | 8 | Drift study and handover | |
 
-## Phase 2 in detail (what to build next)
+## Decisions made during Phase 2 (3–5 Dec 2026)
+
+- **Labels:** hand labels for 255 awards (shared 30 settled together, plus own sheets); local-AI labels (qwen3.5:9b via Ollama) for 728 training awards the parser could not read, checked blind on 50 (outcome 90%). Everything else keeps the parser guess. `outcome_source` / `reason_source` record which.
+- **Quality:** people agree on outcome (kappa 0.89); win-vs-loss labels about 91% right. Reasons are rough (kappa 0.48; about 65–75% right).
+- **Leakage:** the ruling still leaks into `pre_decision_text` in about 30% of awards, including about 1 in 4 heading-split awards. So the **headline model uses structured fields only**. Text models use only `text_ok` awards (a person marked the split Y and the facts have no ruling words): 25 for now. Awards with a guessed year are left out of validation and test scoring.
+- **Amounts (for Phase 6):** `claimed_amount_guess` and `awarded_amount_guess` are parser guesses, not yet checked. Lakh/crore wording and multiple amounts per award need work before use.
+- **Data storage:** DVC, store in a private Google Drive folder; each person sets the path in their local DVC config. The PDFs are **not** in DVC: the Google Drive app renamed DVC's PDF files (added `.pdf`), which broke `dvc pull`. They are a plain folder, `AppealGraph-private/raw_pdfs/`. Don't put binary files into DVC through the Drive app.
+
+## Phase 2 in detail (original plan)
 
 1. **Hand audit (humans):** 100 rows in `data/audit_sample.csv`; add columns `outcome_true`, `reason_true`, `split_ok` (Y/N), `notes`. Both people label the same 30 rows, then 35 each.
 2. **`scripts/audit_report.py` (agent can write):** Cohen's kappa on the shared 30; accuracy of `outcome_guess` / `reason_guess` vs hand labels with Wilson 95% intervals; confusion matrices; share of `split_ok = N`.
