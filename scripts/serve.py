@@ -10,12 +10,14 @@ Every request is traced to data/traces/service.jsonl (no facts text).
 """
 
 import importlib.util
+import os
 from pathlib import Path
 
 import pandas as pd
 
 ROOT = Path(__file__).parents[1]
 TRACE = ROOT / "data" / "traces" / "service.jsonl"
+BIND = os.environ.get("APPEALGRAPH_BIND", "127.0.0.1")  # the container sets 0.0.0.0 (allowed only inside it)
 
 
 def load(path, name):
@@ -41,4 +43,4 @@ def build_app():
 
 if __name__ == "__main__":
     s, app = build_app()
-    s.serve(app, host="127.0.0.1", port=8000)
+    s.serve(app, host=BIND, port=8000)

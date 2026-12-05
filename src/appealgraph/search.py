@@ -15,13 +15,15 @@ Rules (pinned by tests/test_human_search.py, written by Archit first):
   (clauses_in_facts) 3 points, same reason 2, same insurer 1, same office 1. Most points first, then the more recent.
   Awards with 0 points are left out. Blank or UNKNOWN values never match. clauses_in_decision is never used.
 - ollama_embedder: an `embed` function for a model on this laptop only. A non-local host or a cloud model is refused,
-  because award text must never leave the laptop.
+  because award text must never leave the laptop. Inside our container (APPEALGRAPH_IN_CONTAINER=1) the laptop is
+  reached as host.docker.internal; that one address is allowed only there.
 - clause_wording: the wording of a clause for one insurer on one date, or None if no version was in force then.
   It never borrows a newer, older or other insurer's version.
 """
 
 import ipaddress
 import json
+import os
 import urllib.request
 from urllib.parse import urlparse
 
@@ -123,10 +125,19 @@ def graph_search(query, awards, cutoff, k=5):
     return ranked["id"].head(k).tolist()
 
 
+IN_CONTAINER = "APPEALGRAPH_IN_CONTAINER"
+
+
+def _in_container():
+    return os.environ.get(IN_CONTAINER) == "1"
+
+
 def _is_local(host):
     name = urlparse(host).hostname or ""
     if name == "localhost":
         return True
+    if name == "host.docker.internal":  # this laptop, seen from inside our container; allowed only there
+        return _in_container()
     try:
         return ipaddress.ip_address(name).is_loopback
     except ValueError:

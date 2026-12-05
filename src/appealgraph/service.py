@@ -10,10 +10,12 @@ Rules (pinned by tests/test_human_service.py, written by Archit first):
 - Every request adds one line to the trace file (JSON): time, request id, version, the claim's date, insurer, office,
   reason and clauses, the tools used, the recommendation, the citation check and how long it took.
   The facts text is never written to the trace.
-- serve() only listens on this laptop (127.0.0.1, localhost or ::1).
+- serve() only listens on this laptop (127.0.0.1, localhost or ::1); inside our container (APPEALGRAPH_IN_CONTAINER=1)
+  also 0.0.0.0, which docker-compose.yml opens on 127.0.0.1 only.
 """
 
 import json
+import os
 import time
 import uuid
 from datetime import datetime, timezone
@@ -70,9 +72,18 @@ def create_app(answer_fn, trace_path):
     return app
 
 
+def check_host(host):
+    """Only this laptop. Inside our container the service must listen on 0.0.0.0 so Docker can pass requests in;
+    docker-compose.yml then opens it on 127.0.0.1 of the laptop only."""
+    if host in LOCAL_HOSTS:
+        return
+    if host == "0.0.0.0" and os.environ.get("APPEALGRAPH_IN_CONTAINER") == "1":
+        return
+    raise ValueError(f"the service listens only on this laptop (local addresses {LOCAL_HOSTS}), not {host!r}")
+
+
 def serve(app, host="127.0.0.1", port=8000):
-    if host not in LOCAL_HOSTS:
-        raise ValueError(f"the service listens only on this laptop (local addresses {LOCAL_HOSTS}), not {host!r}")
+    check_host(host)
     import uvicorn
 
     uvicorn.run(app, host=host, port=port)

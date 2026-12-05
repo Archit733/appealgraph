@@ -18,6 +18,7 @@ Rules (pinned by tests/test_human_assistant.py, written by Archit first):
 
 import importlib.util
 import json
+import os
 import urllib.request
 from pathlib import Path
 
@@ -109,8 +110,10 @@ def answer_claim(claim, tools, llm, max_steps=6, allow_test=False):
     return _result(f"No final answer within {max_steps} steps.", ESCALATE, calls, True, results)
 
 
-def ollama_llm(model, host="http://127.0.0.1:11434", tool_names=("similar_cases", "clause_info", "outcome_chance")):
-    """A model function for the assistant, for a model on this laptop only (same rule as the embedding model)."""
+def ollama_llm(model, host=None, tool_names=("similar_cases", "clause_info", "outcome_chance")):
+    """A model function for the assistant, for a model on this laptop only (same rule as the embedding model).
+    The address comes from APPEALGRAPH_OLLAMA_URL if set (the container sets it), else this laptop."""
+    host = host or os.environ.get("APPEALGRAPH_OLLAMA_URL", "http://127.0.0.1:11434")
     search = tools_mod.search
     if not search._is_local(host):
         raise ValueError(f"the model must run on this laptop (localhost), got {host!r}")
