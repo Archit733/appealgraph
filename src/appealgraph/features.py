@@ -22,7 +22,8 @@ LOCKED = ("test", "shifted")
 def check_allowed(columns):
     bad = [c for c in columns if c not in ALLOWED]
     if bad:
-        raise ValueError(f"model inputs not allowed: {bad}; approved inputs are {list(ALLOWED)}")
+        raise ValueError(f"model inputs not allowed: {bad}; approved inputs are {list(ALLOWED)}. "
+                         "Text, outcomes, amounts and anything taken from the Ombudsman's ruling are never inputs.")
 
 
 def _target(values):
