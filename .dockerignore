@@ -1,0 +1,12 @@
+# Never copy data, environments or history into the image. Data is attached read-only at run time.
+data/
+.venv/
+venv/
+.git/
+.dvc/
+*.csv
+*.pdf
+*.npz
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/

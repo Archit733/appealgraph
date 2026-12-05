@@ -17,8 +17,10 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          pip install pandas pdfplumber requests scikit-learn "mcp>=2.3,<3" pytest ruff
+          pip install pandas pdfplumber requests scikit-learn "mcp>=2.3,<3" fastapi uvicorn httpx pyyaml pytest ruff
       - name: Lint
         run: ruff check .
       - name: Tests
         run: pytest -q
+      - name: Quality gate report is current
+        run: python scripts/check_gate.py

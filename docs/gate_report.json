@@ -1,0 +1,20 @@
+{
+  "passed": true,
+  "reasons": [],
+  "fingerprint": "14969167e1e3de5c26298ec38c8937d3b87e1a7c2c37d688b4884e19aa4e4c7a",
+  "model": "qwen3.5:9b",
+  "time": "2026-12-05T14:28:51+00:00",
+  "counts": {
+    "runs": 5,
+    "citations_ok": 5,
+    "looked_up_similar_cases": 5,
+    "looked_up_clauses": 5,
+    "asked_for_chance": 5,
+    "recommendations": {
+      "settle": 1,
+      "stand firm": 0,
+      "pass to a human": 4
+    },
+    "errors": 0
+  }
+}

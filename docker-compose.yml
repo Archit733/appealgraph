@@ -1,0 +1,14 @@
+# Start with: docker compose up --build
+# Needs Ollama running on the Mac with qwen3.5:9b. The service is opened on this laptop only (127.0.0.1:8000).
+services:
+  assistant:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - "./data:/app/data:ro"                  # data: read-only, never copied into the image
+      - "./data/traces:/app/data/traces"       # the request diary is the only thing written
+    environment:
+      APPEALGRAPH_IN_CONTAINER: "1"
+      APPEALGRAPH_BIND: "0.0.0.0"
+      APPEALGRAPH_OLLAMA_URL: "http://host.docker.internal:11434"
