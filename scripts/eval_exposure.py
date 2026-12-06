@@ -55,11 +55,20 @@ def actual_paid(row):
     return None
 
 
+def _cutoff(row):
+    """The claim's date as YYYY-MM-DD; an undated award uses 1 January of its year (same rule as the features)."""
+    date = pd.to_datetime(str(row["award_date"]).strip(), errors="coerce", format="%Y-%m-%d")
+    if pd.notna(date):
+        return date.strftime("%Y-%m-%d")
+    year = pd.to_numeric(str(row["period_year"]).strip(), errors="coerce")
+    return f"{int(year)}-01-01" if pd.notna(year) else "2004-01-01"
+
+
 def score_part(rows, p, pool, amounts, rates):
     out = []
     for (i, row), chance in zip(rows.iterrows(), p):
         query = {col: row[col] for col in se.LINK_POINTS}  # the claim's links only, never the decision clauses
-        cutoff = row["award_date"] or f"{str(row['period_year']).strip() or 2004}-01-01"
+        cutoff = _cutoff(row)
         neighbours = se.graph_search(query, pool, cutoff, k=5)
         d, source, _ = ex.disputed_amount(row["award_id"], row["disputed_usable"], neighbours, amounts)
         reason = ex._reason(row["reason_true"])
