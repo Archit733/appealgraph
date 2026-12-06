@@ -58,7 +58,9 @@ def actual_paid(row):
 def score_part(rows, p, pool, amounts, rates):
     out = []
     for (i, row), chance in zip(rows.iterrows(), p):
-        neighbours = se.graph_search(row.to_dict(), pool, row["award_date"] or f"{str(row['period_year']).strip() or 2004}-01-01", k=5)
+        query = {col: row[col] for col in se.LINK_POINTS}  # the claim's links only, never the decision clauses
+        cutoff = row["award_date"] or f"{str(row['period_year']).strip() or 2004}-01-01"
+        neighbours = se.graph_search(query, pool, cutoff, k=5)
         d, source, _ = ex.disputed_amount(row["award_id"], row["disputed_usable"], neighbours, amounts)
         reason = ex._reason(row["reason_true"])
         r = rates[reason][0]
