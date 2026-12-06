@@ -1,22 +1,21 @@
 """
-How close is the expected payout (P x D x R) to what the Ombudsman actually awarded? Mean absolute error in rupees.
+Checks for the exposure formula E = P x D x R - C, in two separate parts.
 
-Usage (from the repo root; needs data/awards_v4.csv and data/finance/finance_amounts.csv from `dvc pull`):
+Usage (from the repo root; needs data/awards_v4.csv and data/finance/finance_amounts.csv):
     python3 scripts/eval_exposure.py --dry-run   # scored on 2011-12 (practice years); nothing logged
     python3 scripts/eval_exposure.py             # the one-time run on 2013-14 and 2016-17; logged in docs/test_runs.md
 
-What is compared, per award with a win/loss outcome:
-- predicted: P x D x R (src/appealgraph/exposure.py). C is a cost of contesting, not a payment, so it is not in the
-  comparison; the mean of E = P x D x R - C is printed alongside.
-- actual: the awarded amount for a won award (unflagged, above 0); 0 for a dismissed award. Won awards with no usable
-  awarded amount are left out (their real payout is unknown), and so are awards where D or R is missing.
-P: the Phase 3 model (logistic regression, 6 facts, C=0.3, trained on 2004-10, calibrated on 2011-12).
-   In the dry run the calibrator was fitted on the same 2011-12 awards, which flatters P a little.
-R: per reason class, from 2004-10 won awards only. D neighbours: graph search over earlier 2004-12 awards only.
-MAE is reported overall and split by D source (real / estimated), with two baselines on the same awards:
-  - "single share": P x D x one pooled share (what the money tool does today).
-  - "constant": the median actual payout of 2004-10 awards scored the same way.
-Prints numbers only, never award text. DRAFT written by an AI agent: see the note in exposure.py.
+1. The chance P: average chance against the real win rate, over all win/loss awards.
+2. The amount part D x R, on won awards that have both an awarded amount and a D: mean absolute error in rupees
+   against the awarded amount, split by where D came from (the award's own amount, or the median of its top-5 earlier
+   graph neighbours), with a baseline that always predicts the median 2004-10 award.
+Why not one per-claim error of P x D x R? It is an expected value, an average over many claims, while each claim pays
+either nothing or roughly its amount, so it is far from every single outcome even when it is right on average. And
+most won awards have no readable awarded amount, so such a check would be mostly dismissals.
+P: logistic regression, 6 facts, C=0.3, trained on 2004-10, calibrated on 2011-12 (in the dry run the calibrator saw
+the same awards, which flatters P a little). R: per reason class from 2004-10 won awards, pooled when a class has
+fewer than 5. Neighbours come from 2004-12 only. Prints numbers only, never award text.
+DRAFT written by an AI agent: see the note in exposure.py.
 """
 
 import argparse
@@ -29,7 +28,7 @@ import pandas as pd
 HERE = Path(__file__).parent
 ROOT = HERE.parent
 LOG = Path("docs/test_runs.md")
-NAME = "exposure: P x D x R vs awarded (D from top-5 graph neighbours, R per reason class)"
+NAME = "exposure: amount part D x R vs awarded (D from top-5 graph neighbours), plus chance vs real wins"
 
 
 def load(path, name):
@@ -46,15 +45,6 @@ se = load(ROOT / "src" / "appealgraph" / "search.py", "appealgraph_search")
 tb, tl, f, e = ft.tb, ft.tl, ft.f, ft.e
 
 
-def actual_paid(row):
-    out = str(row["outcome_true"]).strip().upper()
-    if out == "DISMISSED":
-        return 0.0
-    if out in ex.WINS and pd.notna(row["awarded_usable"]) and row["awarded_usable"] > 0:
-        return float(row["awarded_usable"])
-    return None
-
-
 def _cutoff(row):
     """The claim's date as YYYY-MM-DD; an undated award uses 1 January of its year (same rule as the features)."""
     date = pd.to_datetime(str(row["award_date"]).strip(), errors="coerce", format="%Y-%m-%d")
@@ -65,37 +55,44 @@ def _cutoff(row):
 
 
 def score_part(rows, p, pool, amounts, rates):
+    """One line per award: D (and where it came from), R, the chance, whether it was won, and the usable award."""
     out = []
     for (i, row), chance in zip(rows.iterrows(), p):
         query = {col: row[col] for col in se.LINK_POINTS}  # the claim's links only, never the decision clauses
-        cutoff = _cutoff(row)
-        neighbours = se.graph_search(query, pool, cutoff, k=5)
+        neighbours = se.graph_search(query, pool, _cutoff(row), k=5)
         d, source, _ = ex.disputed_amount(row["award_id"], row["disputed_usable"], neighbours, amounts)
         reason = ex._reason(row["reason_true"])
-        r = rates[reason][0]
-        payout, exposure = ex.exposure(float(chance), d, r, ex.cost(reason))
-        paid = actual_paid(row)
-        if payout is None or paid is None:
-            continue
-        single = float(chance) * d * rates["_pooled"][0]
-        out.append({"source": source, "predicted": payout, "exposure": exposure, "single": single, "actual": paid})
+        won = str(row["outcome_true"]).strip().upper() in ex.WINS
+        awarded = row["awarded_usable"] if won and pd.notna(row["awarded_usable"]) and row["awarded_usable"] > 0 else None
+        out.append({"chance": float(chance), "won": won, "d": d, "source": source, "r": rates[reason][0],
+                    "pooled": rates["_pooled"][0], "awarded": awarded, "cost": ex.cost(reason)})
     return pd.DataFrame(out)
 
 
 def summary(df, constant):
-    res = {"n": len(df)}
+    """Two separate checks: the chance against real wins (all awards), and the amount part D x R against what was
+    awarded (won awards with an awarded amount and a D only). Per-claim error of P x D x R against a single outcome
+    is not reported: an expected value is an average over many claims, so it is far from every single outcome."""
+    res = {"n awards": len(df)}
     if df.empty:
         return res
-    res["MAE P x D x R"] = float((df["predicted"] - df["actual"]).abs().mean())
-    res["MAE single share"] = float((df["single"] - df["actual"]).abs().mean())
-    res["MAE constant"] = float((constant - df["actual"]).abs().mean())
-    for src in ("real", "estimated"):
-        part = df[df["source"] == src]
-        res[f"n D {src}"] = len(part)
-        if len(part):
-            res[f"MAE D {src}"] = float((part["predicted"] - part["actual"]).abs().mean())
-    res["mean actual"] = float(df["actual"].mean())
-    res["mean E (after C)"] = float(df["exposure"].mean())
+    res["average chance"] = float(df["chance"].mean())
+    res["real win rate"] = float(df["won"].mean())
+    amt = df[df["awarded"].notna() & df["d"].notna()].copy()
+    res["n amount check"] = len(amt)
+    res["D found (any source)"] = int(df["d"].notna().sum())
+    if len(amt):
+        amt["pred"] = amt["d"] * amt["r"]
+        err = (amt["pred"] - amt["awarded"]).abs()
+        res["MAE D x R"] = float(err.mean())
+        res["median abs error % of award"] = float((err / amt["awarded"]).median() * 100)
+        res["MAE constant (median 2004-10 award)"] = float((constant - amt["awarded"]).abs().mean())
+        res["median award"] = float(amt["awarded"].median())
+        for src in ("real", "estimated"):
+            part = amt[amt["source"] == src]
+            res[f"n D {src}"] = len(part)
+            if len(part):
+                res[f"MAE D {src}"] = float((part["pred"] - part["awarded"]).abs().mean())
     return res
 
 
@@ -131,7 +128,8 @@ def main():
 
     p_train = cal(model.predict_proba(X.loc[train.index, ft.COLS])[:, 1])
     base = score_part(train, p_train, pool, amounts, rates)
-    constant = float(base["actual"].median()) if len(base) else 0.0
+    won_train = base["awarded"].dropna()
+    constant = float(won_train.median()) if len(won_train) else 0.0
 
     parts = {"2011-12 (dry run)": val} if dry else {
         "2013-14 test": f.rows_for(awards, "test", allow_test=True),
