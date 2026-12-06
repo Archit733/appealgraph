@@ -64,7 +64,8 @@ def score_part(rows, p, pool, amounts, rates):
         reason = ex._reason(row["reason_true"])
         won = str(row["outcome_true"]).strip().upper() in ex.WINS
         awarded = row["awarded_usable"] if won and pd.notna(row["awarded_usable"]) and row["awarded_usable"] > 0 else None
-        out.append({"chance": float(chance), "won": won, "d": d, "source": source, "r": rates[reason][0],
+        paid = awarded if won else (0.0 if str(row["target"]).strip() in ("0", "0.0") else None)
+        out.append({"chance": float(chance), "won": won, "d": d, "source": source, "r": rates[reason][0], "paid": paid,
                     "pooled": rates["_pooled"][0], "awarded": awarded, "cost": ex.cost(reason)})
     return pd.DataFrame(out)
 
@@ -93,6 +94,22 @@ def summary(df, constant):
             res[f"n D {src}"] = len(part)
             if len(part):
                 res[f"MAE D {src}"] = float((part["pred"] - part["awarded"]).abs().mean())
+    # P x D against what was actually paid: real D only (no estimates), R taken as 1. Paid = the awarded amount for a
+    # won award (left out when it was not recorded), 0 for a dismissed one.
+    pd_ = df[(df["source"] == "real") & df["paid"].notna()].copy()
+    res["P x D: n"] = len(pd_)
+    if len(pd_):
+        pd_["pred"] = pd_["chance"] * pd_["d"]
+        err = (pd_["pred"] - pd_["paid"]).abs()
+        res["P x D: of which won"] = int(pd_["won"].sum())
+        res["P x D: of which dismissed"] = int((~pd_["won"]).sum())
+        res["P x D: MAE"] = float(err.mean())
+        res["P x D: median abs error"] = float(err.median())
+        res["P x D: MAE without biggest 1"] = float(err.sort_values(ascending=False).iloc[1:].mean()) if len(err) > 1 else float("nan")
+        res["P x D: MAE if P = average win rate"] = float((pd_["chance"].mean() * pd_["d"] - pd_["paid"]).abs().mean())
+        res["P x D: MAE if predict 0"] = float(pd_["paid"].abs().mean())
+        res["P x D: total predicted"] = float(pd_["pred"].sum())
+        res["P x D: total actually paid"] = float(pd_["paid"].sum())
     return res
 
 
@@ -197,8 +214,9 @@ def main():
         rows = rows[~rows["award_id"].isin(exposed)]
         p = cal(model.predict_proba(X.loc[rows.index, ft.COLS])[:, 1])
         results[part] = summary(score_part(rows, p, pool, amounts, rates), constant)
-        line = ", ".join(_fmt(k, v) for k, v in results[part].items())
-        print(f"\n{part}: {line}")
+        print(f"\n{part}:")
+        for k, v in results[part].items():
+            print("  " + _fmt(k, v))
     if dry:
         check = hidden_d_check(pool, amounts)
         print("\nHidden-D check, 2004-12 only (estimate each real disputed amount from its 5 most similar earlier awards):")
