@@ -96,6 +96,33 @@ def summary(df, constant):
     return res
 
 
+def hidden_d_check(pool, amounts):
+    """Harsha's idea tested directly, practice years only: for every 2004-12 award with a real disputed amount, hide
+    it, estimate it from the median of its top-5 earlier graph neighbours (at least 2 known), and compare."""
+    rows = pool[pool["disputed_usable"].notna() & (pool["disputed_usable"] > 0)]
+    known = pool[pool["disputed_usable"].notna() & (pool["disputed_usable"] > 0)]
+    base = float(known["disputed_usable"].median())
+    out = []
+    for _, row in rows.iterrows():
+        query = {col: row[col] for col in se.LINK_POINTS}
+        neighbours = [a for a in se.graph_search(query, pool, _cutoff(row), k=5) if a != row["award_id"]]
+        d, source, n = ex.disputed_amount(row["award_id"], float("nan"), neighbours, amounts)
+        out.append({"real": float(row["disputed_usable"]), "est": d, "group": row["group"]})
+    df = pd.DataFrame(out)
+    got = df[df["est"].notna()]
+    res = {"awards with a real D": len(df), "estimate possible": len(got)}
+    if len(got):
+        err = (got["est"] - got["real"]).abs()
+        res["MAE estimate"] = float(err.mean())
+        res["median abs error % of real D"] = float((err / got["real"]).median() * 100)
+        res["within 50% of real D (%)"] = float(((err / got["real"]) <= 0.5).mean() * 100)
+        cerr = (base - got["real"]).abs()
+        res["MAE constant (median D)"] = float(cerr.mean())
+        res["constant: median abs error %"] = float((cerr / got["real"]).median() * 100)
+        res["median real D"] = float(got["real"].median())
+    return res
+
+
 def _fmt(k, v):
     if not isinstance(v, float):
         return f"{k} {v}"
@@ -160,6 +187,9 @@ def main():
         line = ", ".join(_fmt(k, v) for k, v in results[part].items())
         print(f"\n{part}: {line}")
     if dry:
+        check = hidden_d_check(pool, amounts)
+        print("\nHidden-D check, 2004-12 only (estimate each real disputed amount from its 5 most similar earlier awards):")
+        print("  " + ", ".join(_fmt(k, v) for k, v in check.items()))
         print("\nDry run only: nothing logged. The test years were not touched.")
         return
     flat = {f"{part}: {k}": (round(v, 3) if isinstance(v, float) else v) for part, s in results.items() for k, v in s.items()}
