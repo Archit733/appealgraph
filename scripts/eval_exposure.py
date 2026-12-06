@@ -96,30 +96,43 @@ def summary(df, constant):
     return res
 
 
-def hidden_d_check(pool, amounts):
+def hidden_d_check(pool, amounts, show_rows=True):
     """Harsha's idea tested directly, practice years only: for every 2004-12 award with a real disputed amount, hide
-    it, estimate it from the median of its top-5 earlier graph neighbours (at least 2 known), and compare."""
-    rows = pool[pool["disputed_usable"].notna() & (pool["disputed_usable"] > 0)]
+    it, estimate it from the median of its top-5 earlier graph neighbours (at least 2 known), and compare. The flat
+    baseline is the median disputed amount of EARLIER awards only, so both sides see the same past."""
     known = pool[pool["disputed_usable"].notna() & (pool["disputed_usable"] > 0)]
-    base = float(known["disputed_usable"].median())
+    known_when = pd.to_datetime(known.apply(_cutoff, axis=1))
     out = []
-    for _, row in rows.iterrows():
+    for _, row in known.iterrows():
+        cut = _cutoff(row)
         query = {col: row[col] for col in se.LINK_POINTS}
-        neighbours = [a for a in se.graph_search(query, pool, _cutoff(row), k=5) if a != row["award_id"]]
-        d, source, n = ex.disputed_amount(row["award_id"], float("nan"), neighbours, amounts)
-        out.append({"real": float(row["disputed_usable"]), "est": d, "group": row["group"]})
+        neighbours = [a for a in se.graph_search(query, pool, cut, k=5) if a != row["award_id"]]
+        d, _, _ = ex.disputed_amount(row["award_id"], float("nan"), neighbours, amounts)
+        earlier = known.loc[known_when < pd.Timestamp(cut), "disputed_usable"]
+        flat = float(earlier.median()) if len(earlier) else None
+        out.append({"real": float(row["disputed_usable"]), "est": d, "flat": flat})
     df = pd.DataFrame(out)
-    got = df[df["est"].notna()]
+    got = df[df["est"].notna() & df["flat"].notna()].copy()
     res = {"awards with a real D": len(df), "estimate possible": len(got)}
-    if len(got):
-        err = (got["est"] - got["real"]).abs()
-        res["MAE estimate"] = float(err.mean())
-        res["median abs error % of real D"] = float((err / got["real"]).median() * 100)
-        res["within 50% of real D (%)"] = float(((err / got["real"]) <= 0.5).mean() * 100)
-        cerr = (base - got["real"]).abs()
-        res["MAE constant (median D)"] = float(cerr.mean())
-        res["constant: median abs error %"] = float((cerr / got["real"]).median() * 100)
-        res["median real D"] = float(got["real"].median())
+    if got.empty:
+        return res
+    for name, col in (("neighbours", "est"), ("flat median", "flat")):
+        err = (got[col] - got["real"]).abs()
+        pct = err / got["real"] * 100
+        top = err.sort_values(ascending=False)
+        res[f"{name}: MAE"] = float(err.mean())
+        res[f"{name}: MAE without biggest 1"] = float(top.iloc[1:].mean())
+        res[f"{name}: MAE without biggest 3"] = float(top.iloc[3:].mean())
+        res[f"{name}: biggest error share of total %"] = float(top.iloc[0] / err.sum() * 100)
+        res[f"{name}: mean % error"] = float(pct.mean())
+        res[f"{name}: median % error"] = float(pct.median())
+        res[f"{name}: within 50% of real %"] = float((pct <= 50).mean() * 100)
+    if show_rows:
+        got["error"] = (got["est"] - got["real"]).abs()
+        got["% error"] = got["error"] / got["real"] * 100
+        print("\nEach award in the hidden-D check (amounts only, largest error first):")
+        print(got.sort_values("error", ascending=False)[["real", "est", "error", "% error", "flat"]]
+              .round(0).astype(int).to_string(index=False))
     return res
 
 
@@ -189,7 +202,8 @@ def main():
     if dry:
         check = hidden_d_check(pool, amounts)
         print("\nHidden-D check, 2004-12 only (estimate each real disputed amount from its 5 most similar earlier awards):")
-        print("  " + ", ".join(_fmt(k, v) for k, v in check.items()))
+        for k, v in check.items():
+            print("  " + _fmt(k, v))
         print("\nDry run only: nothing logged. The test years were not touched.")
         return
     flat = {f"{part}: {k}": (round(v, 3) if isinstance(v, float) else v) for part, s in results.items() for k, v in s.items()}
