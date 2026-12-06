@@ -153,9 +153,51 @@ def hidden_d_check(pool, amounts, show_rows=True):
     return res
 
 
+def dr_check(pool, show_rows=True):
+    """D x R against the awarded amount, real amounts only (no estimates, no chance), 2004-12 won awards with both a
+    disputed and an awarded amount. R for each award = median awarded / disputed of EARLIER such awards (at least 5),
+    so no award helps predict itself. Baseline: the median award of earlier such awards."""
+    won = pool["outcome_true"].astype(str).str.strip().str.upper().isin(ex.WINS)
+    both = pool[won & (pool["disputed_usable"] > 0) & (pool["awarded_usable"] > 0)].copy()
+    both["when"] = pd.to_datetime(both.apply(_cutoff, axis=1))
+    both["share"] = both["awarded_usable"] / both["disputed_usable"]
+    rows = []
+    for _, row in both.sort_values("when").iterrows():
+        earlier = both[both["when"] < row["when"]]
+        if len(earlier) < ex.MIN_CLASS:
+            continue
+        r = float(earlier["share"].clip(upper=1.5).median())
+        rows.append({"disputed": row["disputed_usable"], "R": r, "predicted": row["disputed_usable"] * r,
+                     "awarded": row["awarded_usable"], "flat": float(earlier["awarded_usable"].median())})
+    df = pd.DataFrame(rows)
+    res = {"won awards with both amounts": len(both), "scored (5+ earlier ones for R)": len(df)}
+    if df.empty:
+        return res
+    err = (df["predicted"] - df["awarded"]).abs()
+    pct = err / df["awarded"] * 100
+    res["D x R: MAE"] = float(err.mean())
+    res["D x R: median abs error"] = float(err.median())
+    res["D x R: MAE without biggest 1"] = float(err.sort_values(ascending=False).iloc[1:].mean()) if len(err) > 1 else float("nan")
+    res["D x R: median % error"] = float(pct.median())
+    res["D x R: within 20% of award %"] = float((pct <= 20).mean() * 100)
+    res["D x R: exactly right (award = D x R) %"] = float((err < 1).mean() * 100)
+    ferr = (df["flat"] - df["awarded"]).abs()
+    res["flat median award: MAE"] = float(ferr.mean())
+    res["flat median award: median % error"] = float((ferr / df["awarded"] * 100).median())
+    res["median R used"] = float(df["R"].median())
+    if show_rows:
+        df["error"] = err
+        print("\nEach won award in the D x R check (amounts only, largest error first):")
+        print(df.sort_values("error", ascending=False)[["disputed", "R", "predicted", "awarded", "error", "flat"]]
+              .round(2).to_string(index=False))
+    return res
+
+
 def _fmt(k, v):
     if not isinstance(v, float):
         return f"{k} {v}"
+    if k == "median R used":
+        return f"{k} {v:.2f}"
     if k in ("average chance", "real win rate"):
         return f"{k} {v:.0%}"
     if "%" in k:
@@ -218,6 +260,10 @@ def main():
         for k, v in results[part].items():
             print("  " + _fmt(k, v))
     if dry:
+        drc = dr_check(pool)
+        print("\nD x R vs awarded, real amounts only, 2004-12 won awards (R from earlier awards only):")
+        for k, v in drc.items():
+            print("  " + _fmt(k, v))
         check = hidden_d_check(pool, amounts)
         print("\nHidden-D check, 2004-12 only (estimate each real disputed amount from its 5 most similar earlier awards):")
         for k, v in check.items():
