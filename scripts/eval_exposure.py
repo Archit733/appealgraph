@@ -96,6 +96,16 @@ def summary(df, constant):
     return res
 
 
+def _fmt(k, v):
+    if not isinstance(v, float):
+        return f"{k} {v}"
+    if k in ("average chance", "real win rate"):
+        return f"{k} {v:.0%}"
+    if "%" in k:
+        return f"{k} {v:.0f}%"
+    return f"{k} ₹{v:,.0f}"
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run", action="store_true")
@@ -147,12 +157,12 @@ def main():
         rows = rows[~rows["award_id"].isin(exposed)]
         p = cal(model.predict_proba(X.loc[rows.index, ft.COLS])[:, 1])
         results[part] = summary(score_part(rows, p, pool, amounts, rates), constant)
-        line = ", ".join(f"{k} {v:,.0f}" if isinstance(v, float) else f"{k} {v}" for k, v in results[part].items())
+        line = ", ".join(_fmt(k, v) for k, v in results[part].items())
         print(f"\n{part}: {line}")
     if dry:
         print("\nDry run only: nothing logged. The test years were not touched.")
         return
-    flat = {f"{part}: {k}": (round(v) if isinstance(v, float) else v) for part, s in results.items() for k, v in s.items()}
+    flat = {f"{part}: {k}": (round(v, 3) if isinstance(v, float) else v) for part, s in results.items() for k, v in s.items()}
     e.log_test_run(LOG, NAME, flat, note="R from 2004-10 only; neighbours from 2004-12 only; MAE in rupees; chosen on 2011-12; finance-review-exposed test awards left out")
     print(f"\nLogged in {LOG}. Do not run again.")
 
